@@ -126,3 +126,13 @@ Next task:
 - [Commits](https://github.com/PrasTeguh/PROJECT1/commits/main)
 - [PRD](PRD.md)
 - [System route](SYSTEM_ROUTE.md)
+
+
+## CI verification snapshot — 2026-12-23
+
+- Run #5 (source commit `772b3c3eb5d0a21afbb605d4491251e84b0be9af`) completed with **failure**. The failing step was **Build APK**; upload was skipped. The exact Gradle error still needs inspection.
+- Documentation commits triggered later runs #6–#9. At the time of this snapshot, the newest run #9 was **queued**, so it is not evidence of a successful build.
+- Run #5: https://github.com/PrasTeguh/PROJECT1/actions/runs/51307898612
+- Newest run at snapshot: https://github.com/PrasTeguh/PROJECT1/actions/runs/51308807678
+
+**Priority:** TASK-SSH-01 is a release gate. Inspect the failing Build APK logs and restore a green build before adding SSH dependencies or connection code. Do not mark M0/M1 build-verified until a completed successful run exists.
