@@ -69,7 +69,7 @@ flowchart TD
 | Host name, address, port, username, auth preference | SQLite | Current implementation |
 | Password | Memory only initially | Never in host profile or logs |
 | Private key | User-selected secure source / memory | Never in host profile or logs |
-| Trusted host key fingerprint | Local trust store (planned) | Changed key blocks connection |
+| Trusted host public key | App-private SharedPreferences (implemented on TASK-SSH-03 branch) | Matching accepted; changed key blocks connection |
 | Terminal output | UI memory / bounded scrollback | Do not persist by default |
 | Connection history | Local database (planned) | No credentials or private key material |
 | App signing material | GitHub Actions secrets (future release) | Never commit to repository |
@@ -84,7 +84,7 @@ app/src/main/
     HostStore.kt                    # SQLite host metadata (existing)
     data/
       HostRepository.kt             # Repository abstraction (planned)
-      TrustedHostStore.kt           # Trusted host public keys (implemented in TASK-SSH-03)
+      TrustedHostStore.kt           # Trusted host public keys (implemented in TASK-SSH-03)\n      HostKeyApprovalCoordinator.kt # Worker-to-Compose explicit decision bridge\n      HostKeyTrustDialog.kt         # Fingerprint confirmation UI
       ConnectionHistoryStore.kt     # History persistence (planned)
     domain/
       SshHost.kt                    # Domain model (planned; may initially reuse existing model)
