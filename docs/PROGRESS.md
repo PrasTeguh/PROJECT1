@@ -1,0 +1,128 @@
+# NetSSH — Progress, Roadmap, and Safe Task Handoff
+
+Last reviewed: 2026-12-23
+
+## Current baseline
+
+Repository: [PrasTeguh/PROJECT1](https://github.com/PrasTeguh/PROJECT1)  
+Primary branch: `main`  
+App: Android / Kotlin / Jetpack Compose  
+Build: GitHub Actions debug APK workflow
+
+## Progress status
+
+| Area | Status | Notes |
+|---|---|---|
+| Android project foundation | Done in source | Gradle/Kotlin/Compose project created |
+| Main dashboard/navigation | Done in source | Initial Home, Hosts, Activity, Settings UI |
+| Host Manager | Done in source | Add/list/delete host profiles |
+| Local host storage | Done in source | SQLite stores connection metadata |
+| Credential storage | Not started | Password/private key are not stored |
+| SSH library selection | Not started | Must check Android support, license, maintenance and security APIs |
+| Host-key verification | Not started | Mandatory before sending credentials |
+| SSH password authentication | Not started | Pending secure trust flow |
+| SSH private-key authentication | Not started | Key format and passphrase UX to decide |
+| Interactive terminal | Not started | PTY, streaming output/input, cleanup |
+| SFTP | Not started | Depends on stable SSH session layer |
+| Connection history | Not started | Metadata only; no secrets |
+| Release signing | Not started | Use protected CI secrets only |
+
+**Build verification:** Source implementation has been committed in earlier stages, but this document does not claim that the latest APK build has passed. Check the latest Actions run before using a build as a baseline.
+
+## Milestone tracker
+
+- [x] M0 — Android foundation and GitHub Actions workflow source
+- [x] M1 — Host Manager and SQLite host metadata source
+- [ ] M2 — SSH dependency decision and host-key verification
+- [ ] M3 — Password and private-key authentication
+- [ ] M4 — Interactive terminal and session lifecycle
+- [ ] M5 — SFTP
+- [ ] M6 — History, hardening, and release readiness
+
+A checked item means implementation exists in source, not automatically that all acceptance tests passed. Build/test evidence must be recorded separately.
+
+## Next task queue
+
+### TASK-SSH-01 — Establish build baseline
+- Inspect the latest GitHub Actions run.
+- Fix any build failure before adding new features.
+- Record run URL, commit SHA, status, and failure details (if any).
+- Acceptance: latest baseline build is green, or a documented blocker exists.
+
+### TASK-SSH-02 — Choose SSH library and document ADR
+- Compare Android compatibility, maintenance, license, password auth, private-key formats, PTY shell, host-key verification, and dependency footprint.
+- Pin a verified version.
+- Acceptance: ADR approved and dependency resolves in CI.
+
+### TASK-SSH-03 — Implement host-key trust
+- Create trusted-host model and storage.
+- Show fingerprint before any credential is transmitted.
+- Approve unknown key explicitly; reject changed key.
+- Acceptance: unknown, matching, changed, and rejected-key paths tested.
+
+### TASK-SSH-04 — Implement credentials and authentication
+- Add password prompt and private-key selection/import flow.
+- Keep secrets out of SQLite, logs, analytics, and crash messages.
+- Acceptance: successful and failed auth paths tested on a reachable test SSH server.
+
+### TASK-SSH-05 — Implement session lifecycle and terminal
+- Connect/disconnect state, PTY, output streaming, input handling, timeouts, cancellation, cleanup.
+- Acceptance: interactive shell works; no main-thread network I/O; resources close on disconnect/error.
+
+### TASK-SSH-06 — SFTP and later capabilities
+- Browse, upload/download, progress, cancellation, confirmations.
+- Acceptance: transfer tests and regression build pass.
+
+## Safe task execution protocol
+
+For every task, follow this sequence:
+
+1. **Read first:** inspect PRD, this progress file, system route, current source files, and latest commit.
+2. **Baseline:** inspect GitHub Actions status and identify the exact base commit.
+3. **Scope:** make one task-sized change. Do not mix unrelated refactors or features.
+4. **Plan:** list files to add/change and acceptance checks before editing.
+5. **Security review:** verify no secrets, unsafe host-key bypass, or unnecessary permissions are introduced.
+6. **Implement:** commit with a descriptive message; prefer a feature branch and pull request for risky changes. Never overwrite a file without fetching its current SHA.
+7. **Build:** wait for GitHub Actions to complete; inspect logs/artifact on failure. A queued/running build is not a pass.
+8. **Verify:** test the relevant behavior or explicitly label it untested if no device/test server is available.
+9. **Update docs:** update this file, PRD if requirements changed, and ADRs when a decision is made.
+10. **Handoff:** record completed task ID, commit SHA, build run URL/status, remaining risks, and the exact next task.
+
+## Change safety rules
+
+- Do not edit multiple unrelated features in one task.
+- Do not force-push or rewrite the main branch history.
+- Fetch the latest file and blob SHA before updating an existing file.
+- Do not run concurrent writes against the same path.
+- Keep `main` buildable; use a feature branch for complex SSH/security work.
+- Do not delete or rename existing files without checking references and build impact.
+- Never claim a task is done solely because code was committed.
+- Never claim APK success until Actions reports `completed / success`.
+- Never commit credentials, private keys, keystores, tokens, or local secret files.
+- If a task fails, stop feature work, preserve logs, fix the smallest root cause, and rerun CI.
+
+## Handoff template
+
+Copy this section into the next task update:
+
+```text
+Task ID:
+Scope:
+Base commit:
+Files changed:
+Commit:
+GitHub Actions run:
+Build status:
+Tests/manual checks:
+Security review:
+Known issues:
+Next task:
+```
+
+## Links
+
+- [Repository](https://github.com/PrasTeguh/PROJECT1)
+- [Actions](https://github.com/PrasTeguh/PROJECT1/actions)
+- [Commits](https://github.com/PrasTeguh/PROJECT1/commits/main)
+- [PRD](PRD.md)
+- [System route](SYSTEM_ROUTE.md)
