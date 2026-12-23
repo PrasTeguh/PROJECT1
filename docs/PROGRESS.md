@@ -160,3 +160,16 @@ Next task:
 - **Files changed:** `app/build.gradle.kts`, `docs/adr/ADR-001-ssh-library.md`.
 - **Build status:** dependency-resolution and APK build verification is pending GitHub Actions after these commits. Do not mark TASK-SSH-02 complete until the run is completed successfully.
 - **Next task:** after CI passes, TASK-SSH-03 — implement persistent host-key trust and unknown/matching/changed/rejected key flows.
+
+
+## TASK-SSH-03 implementation snapshot — 2026-12-23
+
+- **Branch:** `task-ssh-03-host-key-trust`
+- **Scope:** persistent trust of SSH server public host keys and explicit unknown-key approval boundary.
+- **Files added:** `security/TrustedHostStore.kt` stores public host-key bytes in app-private SharedPreferences; `security/HostKeyVerifier.kt` installs a JSch HostKeyRepository and UserInfo trust prompt.
+- **Trust behavior:** matching key returns OK; unknown key returns NOT_INCLUDED and requires an explicit approval callback; changed key returns CHANGED and is not approved by the callback. Fingerprints are SHA-256 in OpenSSH-style `SHA256:` format.
+- **Credential boundary:** this component does not acquire, store, or transmit passwords/private keys. The approval callback must be wired to a user-visible UI prompt and invoked from a worker-thread connection flow.
+- **Important integration contract:** configure the JSch instance with `HostKeyVerifier.configure(jsch)`, then configure each session with `configureSession(session)` before `session.connect()`. Do not call `session.connect()` until the approval callback is backed by a real UI confirmation.
+- **Validation still required:** Android compile/CI, device-level first-connect approval, matching-key reconnect, changed-key hard rejection, explicit rejection, and confirmation that JSch does not proceed to user authentication before unknown-key approval. No SSH server/device test is claimed yet.
+- **Status:** implementation committed to feature branch; pending CI and behavioral validation. Do not mark TASK-SSH-03 complete until all acceptance paths pass.
+- **Next:** inspect CI, correct any compile/API issue, then add UI trust prompt integration and tests before merge.
