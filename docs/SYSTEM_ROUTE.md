@@ -84,7 +84,9 @@ app/src/main/
     HostStore.kt                    # SQLite host metadata (existing)
     data/
       HostRepository.kt             # Repository abstraction (planned)
-      TrustedHostStore.kt           # Trusted host public keys (implemented in TASK-SSH-03)\n      HostKeyApprovalCoordinator.kt # Worker-to-Compose explicit decision bridge\n      HostKeyTrustDialog.kt         # Fingerprint confirmation UI
+      TrustedHostStore.kt           # Trusted host public keys (implemented in TASK-SSH-03)
+      HostKeyApprovalCoordinator.kt # Worker-to-Compose explicit decision bridge
+      HostKeyTrustDialog.kt         # Fingerprint confirmation UI
       ConnectionHistoryStore.kt     # History persistence (planned)
     domain/
       SshHost.kt                    # Domain model (planned; may initially reuse existing model)
