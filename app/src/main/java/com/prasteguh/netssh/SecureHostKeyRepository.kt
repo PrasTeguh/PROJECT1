@@ -4,6 +4,7 @@ import java.util.Base64
 import com.jcraft.jsch.HostKey
 import com.jcraft.jsch.HostKeyRepository
 import com.jcraft.jsch.JSch
+import com.jcraft.jsch.Session
 import com.jcraft.jsch.UserInfo
 import java.security.MessageDigest
 
@@ -79,6 +80,12 @@ class SecureHostKeyRepository(
         } else {
             HostKeyRepository.CHANGED
         }
+    }
+
+    /** Attach this repository and force strict checking before Session.connect(). */
+    fun configure(session: Session) {
+        session.setHostKeyRepository(this)
+        session.setConfig("StrictHostKeyChecking", "yes")
     }
 
     @Synchronized
