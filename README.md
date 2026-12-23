@@ -41,3 +41,13 @@ GitHub Actions builds a debug APK on pushes to `main` and uploads it as the `Net
 - [ ] Interactive terminal sessions
 - [ ] SFTP file transfer
 - [ ] Connection history and security hardening
+
+
+## Project documentation
+
+- [Product Requirements Document (PRD)](docs/PRD.md)
+- [System architecture and routes](docs/SYSTEM_ROUTE.md)
+- [Progress, roadmap, and safe task handoff](docs/PROGRESS.md)
+- [Architecture Decision Record template](docs/adr/ADR-000-template.md)
+
+**Development rule:** read the PRD and progress tracker before starting a task. A committed change is not considered verified until GitHub Actions completes successfully and the relevant behavior is tested.
