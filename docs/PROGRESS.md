@@ -19,7 +19,7 @@ Build: GitHub Actions debug APK workflow
 | Local host storage | Done in source | SQLite stores connection metadata |
 | Credential storage | Not started | Password/private key are not stored |
 | SSH library selection | Selected for integration spike | JSch maintained fork 2.28.9; Android runtime validation remains required |
-| Host-key verification | Not started | Mandatory before sending credentials |
+| Host-key verification | Implemented in source; live connection wiring pending | Persistent JSch repository, explicit unknown-key approval, changed-key block, SHA-256 fingerprint |
 | SSH password authentication | Not started | Pending secure trust flow |
 | SSH private-key authentication | Not started | Key format and passphrase UX to decide |
 | Interactive terminal | Not started | PTY, streaming output/input, cleanup |
@@ -33,7 +33,7 @@ Build: GitHub Actions debug APK workflow
 
 - [x] M0 — Android foundation and GitHub Actions workflow source
 - [x] M1 — Host Manager and SQLite host metadata source
-- [ ] M2 — SSH dependency decision and host-key verification (library decision recorded; host-key implementation pending)
+- [ ] M2 — SSH dependency decision and host-key verification (library decision and trust layer implemented; CI/device verification pending)
 - [ ] M3 — Password and private-key authentication
 - [ ] M4 — Interactive terminal and session lifecycle
 - [ ] M5 — SFTP
@@ -160,3 +160,17 @@ Next task:
 - **Files changed:** `app/build.gradle.kts`, `docs/adr/ADR-001-ssh-library.md`.
 - **Build status:** dependency-resolution and APK build verification is pending GitHub Actions after these commits. Do not mark TASK-SSH-02 complete until the run is completed successfully.
 - **Next task:** after CI passes, TASK-SSH-03 — implement persistent host-key trust and unknown/matching/changed/rejected key flows.
+
+
+## TASK-SSH-03 implementation snapshot — 2026-12-23
+
+- **Branch:** feature/ssh-03-host-key-verification (pending CI and review).
+- **Implementation:** added SecureHostKeyRepository implementing JSch HostKeyRepository, backed by HostStore and SQLite table trusted_host_keys (database version 2).
+- **Policy:** exact matching key returns OK; first-seen key returns NOT_INCLUDED and is exposed as a pending SHA-256 fingerprint; any mismatch for an already trusted host returns CHANGED and cannot be approved through the normal approval method.
+- **Strict mode:** configure(session) attaches the repository and sets StrictHostKeyChecking=yes. The JSch add() callback is a no-op so trust is persisted only by explicit app approval.
+- **UI:** added reusable HostKeyApprovalDialog for unknown and changed keys. It is not yet wired to a live SSH connection screen because that screen does not exist in the current app; connection wiring remains a later task.
+- **Tests:** added JVM unit tests for first-seen approval, exact match, changed-key rejection, rejected unknown key, and exact host-address scoping. CI workflow updated to run testDebugUnitTest before APK packaging and to include feature branches / pull requests.
+- **ADR:** ADR-002 — Fail-closed SSH host-key trust (docs/adr/ADR-002-host-key-trust.md).
+- **Security caveat:** changed keys and new algorithms are blocked until an operator independently verifies and explicitly forgets old trust. No auto-rotation is allowed.
+- **Verification:** pending CI. Also requires on-device testing with a real SSH server to verify JSch host/port representation and Android cryptographic-provider compatibility.
+- **Next:** pass CI, review the PR, then wire the trust dialog into a live SSH connection attempt before implementing authentication.
