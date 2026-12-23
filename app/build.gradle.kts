@@ -48,5 +48,9 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+
+    // SSH protocol engine; keep this version pinned and reviewed.
+    implementation("com.github.mwiede:jsch:2.28.9")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
