@@ -3,18 +3,24 @@ package com.prasteguh.netssh.security
 import android.content.Context
 import android.util.Base64
 
+interface TrustedHostKeyStore {
+    fun find(host: String): ByteArray?
+    fun trust(host: String, publicKey: ByteArray)
+    fun remove(host: String)
+}
+
 /**
  * Stores public SSH host keys locally. Host keys are public identity material, not credentials.
  * Records are scoped by the exact host identifier supplied by JSch (including port where needed).
  */
-class TrustedHostStore(context: Context) {
+class TrustedHostStore(context: Context) : TrustedHostKeyStore {
     private val preferences = context.applicationContext.getSharedPreferences(
         "trusted_ssh_hosts",
         Context.MODE_PRIVATE
     )
 
     @Synchronized
-    fun find(host: String): ByteArray? {
+    override fun find(host: String): ByteArray? {
         val encoded = preferences.getString(storageKey(host), null) ?: return null
         return try {
             Base64.decode(encoded, Base64.NO_WRAP)
@@ -24,14 +30,14 @@ class TrustedHostStore(context: Context) {
     }
 
     @Synchronized
-    fun trust(host: String, publicKey: ByteArray) {
+    override fun trust(host: String, publicKey: ByteArray) {
         preferences.edit()
             .putString(storageKey(host), Base64.encodeToString(publicKey, Base64.NO_WRAP))
             .commit()
     }
 
     @Synchronized
-    fun remove(host: String) {
+    override fun remove(host: String) {
         preferences.edit().remove(storageKey(host)).commit()
     }
 
