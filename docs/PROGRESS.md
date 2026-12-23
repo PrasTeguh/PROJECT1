@@ -18,7 +18,7 @@ Build: GitHub Actions debug APK workflow
 | Host Manager | Done in source | Add/list/delete host profiles |
 | Local host storage | Done in source | SQLite stores connection metadata |
 | Credential storage | Not started | Password/private key are not stored |
-| SSH library selection | Not started | Must check Android support, license, maintenance and security APIs |
+| SSH library selection | Selected for integration spike | JSch maintained fork 2.28.9; Android runtime validation remains required |
 | Host-key verification | Not started | Mandatory before sending credentials |
 | SSH password authentication | Not started | Pending secure trust flow |
 | SSH private-key authentication | Not started | Key format and passphrase UX to decide |
@@ -33,7 +33,7 @@ Build: GitHub Actions debug APK workflow
 
 - [x] M0 — Android foundation and GitHub Actions workflow source
 - [x] M1 — Host Manager and SQLite host metadata source
-- [ ] M2 — SSH dependency decision and host-key verification
+- [ ] M2 — SSH dependency decision and host-key verification (library decision recorded; host-key implementation pending)
 - [ ] M3 — Password and private-key authentication
 - [ ] M4 — Interactive terminal and session lifecycle
 - [ ] M5 — SFTP
@@ -147,3 +147,16 @@ Next task:
 - **Run URL:** https://github.com/PrasTeguh/PROJECT1/actions/runs/51309114505
 - **Acceptance:** baseline debug APK build is green. This confirms CI compilation and APK packaging; it does not replace on-device functional testing.
 - **Next task:** TASK-SSH-02 — compare Android-compatible SSH libraries and record the selected dependency and host-key verification strategy in an ADR before adding the dependency.
+
+
+## TASK-SSH-02 implementation snapshot — 2026-12-23
+
+- **Decision:** selected maintained JSch fork (mwiede) version 2.28.9 from Maven Central for an Android integration spike.
+- **ADR:** [ADR-001 — SSH library selection](adr/ADR-001-ssh-library.md).
+- **Dependency:** added pinned `com.github.mwiede:jsch:2.28.9` to `app/build.gradle.kts`.
+- **Comparison:** Apache MINA SSHD was not selected because its own Android support notes state Android compatibility is not actively tested or a stated project goal. SSHJ was not selected because this evaluation found no demonstrated Android-first advantage over JSch.
+- **Security constraints:** host-key trust must be explicit; unknown keys require user approval before credentials, changed keys must abort; no permissive host-key bypass; credentials remain transient and out of SQLite/logs.
+- **Compatibility caveat:** Java implementation does not certify Android runtime or modern algorithm/provider compatibility. Device-level tests for password/key auth, host-key states, PTY, and SFTP remain required. Bouncy Castle is not added without a separate compatibility/size/provider review.
+- **Files changed:** `app/build.gradle.kts`, `docs/adr/ADR-001-ssh-library.md`.
+- **Build status:** dependency-resolution and APK build verification is pending GitHub Actions after these commits. Do not mark TASK-SSH-02 complete until the run is completed successfully.
+- **Next task:** after CI passes, TASK-SSH-03 — implement persistent host-key trust and unknown/matching/changed/rejected key flows.
