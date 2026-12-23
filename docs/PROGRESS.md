@@ -19,7 +19,7 @@ Build: GitHub Actions debug APK workflow
 | Local host storage | Done in source | SQLite stores connection metadata |
 | Credential storage | Not started | Password/private key are not stored |
 | SSH library selection | Selected for integration spike | JSch maintained fork 2.28.9; Android runtime validation remains required |
-| Host-key verification | Not started | Mandatory before sending credentials |
+| Host-key verification | Implemented on feature branch; CI pending | Persistent trust store, JSch verifier, Compose approval dialog, and unit tests added |
 | SSH password authentication | Not started | Pending secure trust flow |
 | SSH private-key authentication | Not started | Key format and passphrase UX to decide |
 | Interactive terminal | Not started | PTY, streaming output/input, cleanup |
@@ -33,7 +33,7 @@ Build: GitHub Actions debug APK workflow
 
 - [x] M0 — Android foundation and GitHub Actions workflow source
 - [x] M1 — Host Manager and SQLite host metadata source
-- [ ] M2 — SSH dependency decision and host-key verification (library decision recorded; host-key implementation pending)
+- [ ] M2 — SSH dependency decision and host-key verification (implementation and unit tests added; CI/device evidence pending)
 - [ ] M3 — Password and private-key authentication
 - [ ] M4 — Interactive terminal and session lifecycle
 - [ ] M5 — SFTP
@@ -173,3 +173,16 @@ Next task:
 - **Validation still required:** Android compile/CI, device-level first-connect approval, matching-key reconnect, changed-key hard rejection, explicit rejection, and confirmation that JSch does not proceed to user authentication before unknown-key approval. No SSH server/device test is claimed yet.
 - **Status:** implementation committed to feature branch; pending CI and behavioral validation. Do not mark TASK-SSH-03 complete until all acceptance paths pass.
 - **Next:** inspect CI, correct any compile/API issue, then add UI trust prompt integration and tests before merge.
+
+
+## TASK-SSH-03 follow-up — 2026-12-23
+
+- **Implementation branch:** `task-ssh-03-host-key-trust`; PR: https://github.com/PrasTeguh/PROJECT1/pull/2
+- **Added UI bridge:** `HostKeyApprovalCoordinator` publishes the pending host identity to Compose and blocks the JSch worker for a bounded 120 seconds. Timeout, dismissal, and rejection fail closed.
+- **Added confirmation UI:** `HostKeyTrustDialog` shows host, key algorithm, and SHA-256 fingerprint with explicit Trust host / Reject actions. It is mounted at the app root.
+- **Improved storage seam:** `TrustedHostKeyStore` enables deterministic unit tests; `TrustedHostStore` remains the app-private SharedPreferences implementation.
+- **Security cleanup:** pending unknown key bytes are consumed before the UI decision; rejection/timeout cannot leave a reusable pending key. Changed keys return CHANGED and never reach the unknown-key approval callback.
+- **Tests added:** approval coordinator approve/reject/timeout; verifier unknown approval, unknown rejection, matching key, and changed-key rejection with existing trust preserved.
+- **CI:** workflow now includes pull_request and runs unit tests before assembleDebug. The base branch workflow may need a follow-up commit to enable the PR trigger; no successful run is claimed until GitHub Actions reports completed/success.
+- **Integration boundary:** this app does not yet have a live SSH connection/session flow. The UI bridge and verifier are prepared, but the future connection service must pass the same coordinator to HostKeyVerifier and call configure(jsch)/configureSession(session) before connect. No credential or authentication flow is present in TASK-SSH-03.
+- **Status:** source and unit tests implemented; awaiting CI compile/test evidence. Device-level validation against an SSH server remains necessary before production release.
