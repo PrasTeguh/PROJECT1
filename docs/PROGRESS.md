@@ -19,7 +19,7 @@ Build: GitHub Actions debug APK workflow
 | Local host storage | Done in source | SQLite stores connection metadata |
 | Credential storage | Not started | Password/private key are not stored |
 | SSH library selection | Selected for integration spike | JSch maintained fork 2.28.9; Android runtime validation remains required |
-| Host-key verification | Implemented on feature branch; CI pending | Persistent trust store, JSch verifier, Compose approval dialog, and unit tests added |
+| Host-key verification | Implemented on feature branch; earlier CI passed, latest hardening CI pending | Persistent trust store, JSch verifier, Compose approval dialog, fail-closed persistence, and unit tests added |
 | SSH password authentication | Not started | Pending secure trust flow |
 | SSH private-key authentication | Not started | Key format and passphrase UX to decide |
 | Interactive terminal | Not started | PTY, streaming output/input, cleanup |
@@ -33,7 +33,7 @@ Build: GitHub Actions debug APK workflow
 
 - [x] M0 — Android foundation and GitHub Actions workflow source
 - [x] M1 — Host Manager and SQLite host metadata source
-- [ ] M2 — SSH dependency decision and host-key verification (implementation and unit tests added; CI/device evidence pending)
+- [ ] M2 — SSH dependency decision and host-key verification (source + unit tests implemented; prior CI passed; latest hardening commit and device evidence pending)
 - [ ] M3 — Password and private-key authentication
 - [ ] M4 — Interactive terminal and session lifecycle
 - [ ] M5 — SFTP
@@ -186,3 +186,13 @@ Next task:
 - **CI:** base-branch workflow now enables pull_request and runs unit tests before assembleDebug; the feature branch contains the same workflow. No successful run is claimed until GitHub Actions reports completed/success.
 - **Integration boundary:** this app does not yet have a live SSH connection/session flow. The UI bridge and verifier are prepared, but the future connection service must pass the same coordinator to HostKeyVerifier and call configure(jsch)/configureSession(session) before connect. No credential or authentication flow is present in TASK-SSH-03.
 - **Status:** source and unit tests implemented; awaiting CI compile/test evidence. Device-level validation against an SSH server remains necessary before production release.
+
+
+## TASK-SSH-03 hardening and CI evidence — 2026-12-23
+
+- **Previous CI run:** GitHub Actions run #34 (`51318764827`) for commit `8eebe9864e6bf17582e176be842e4a11f31d31fd` completed successfully. Both **Run unit tests** and **Build APK** steps passed, and artifact `NetSSH-debug-apk` was uploaded (about 16.2 MB). This proves that commit's unit-test task and debug APK packaging succeeded.
+- **Security hardening:** `TrustedHostKeyStore.trust()` now returns a persistence result. The verifier only accepts an unknown key if the user explicitly approves **and** SharedPreferences `commit()` confirms durable storage. A storage failure therefore rejects the host rather than continuing with an unpersisted trust decision.
+- **Regression test:** added `storageFailureRejectsApprovedUnknownKey`.
+- **Latest source commit:** `31fd87b4ce6ab190ef6be534e573bfba9df2f4e5` (branch `task-ssh-03-host-key-trust`). No Actions run is currently associated with this latest commit; the previous successful run does not validate the new hardening change.
+- **Integration gap:** MainActivity currently mounts the dialog, but no connection service exists to pass the coordinator into `HostKeyVerifier` and execute a real SSH connection. This task therefore has not passed device/server end-to-end acceptance.
+- **Status:** source implementation and earlier CI are confirmed; latest hardening CI and device-level verification remain open. Keep PR #2 as Draft.
