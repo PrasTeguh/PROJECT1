@@ -15,7 +15,7 @@ data class SshHost(
 )
 
 class HostStore(context: Context) :
-    SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
+    SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION), TrustedHostKeyStore {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -30,10 +30,28 @@ class HostStore(context: Context) :
             )
             """.trimIndent()
         )
+        createTrustedHostKeysTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Add explicit migrations here when the schema changes.
+        if (oldVersion < 2) {
+            createTrustedHostKeysTable(db)
+        }
+    }
+
+    private fun createTrustedHostKeysTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_TRUSTED_KEYS (
+                host_key_address TEXT NOT NULL,
+                key_type TEXT NOT NULL,
+                public_key_base64 TEXT NOT NULL,
+                fingerprint_sha256 TEXT NOT NULL,
+                added_at INTEGER NOT NULL,
+                PRIMARY KEY (host_key_address, key_type)
+            )
+            """.trimIndent()
+        )
     }
 
     fun addHost(host: SshHost): SshHost {
@@ -73,9 +91,55 @@ class HostStore(context: Context) :
         writableDatabase.delete(TABLE_HOSTS, "id = ?", arrayOf(id.toString()))
     }
 
+    override fun getTrustedHostKeys(hostKeyAddress: String): List<TrustedHostKey> =
+        queryTrustedHostKeys("host_key_address = ?", arrayOf(hostKeyAddress))
+
+    override fun getAllTrustedHostKeys(): List<TrustedHostKey> =
+        queryTrustedHostKeys(null, null)
+
+    private fun queryTrustedHostKeys(selection: String?, args: Array<String>?): List<TrustedHostKey> {
+        val result = mutableListOf<TrustedHostKey>()
+        readableDatabase.query(
+            TABLE_TRUSTED_KEYS,
+            arrayOf("host_key_address", "key_type", "public_key_base64", "fingerprint_sha256", "added_at"),
+            selection, args, null, null, "host_key_address ASC, key_type ASC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result += TrustedHostKey(
+                    hostKeyAddress = cursor.getString(0),
+                    keyType = cursor.getString(1),
+                    publicKeyBase64 = cursor.getString(2),
+                    fingerprintSha256 = cursor.getString(3),
+                    addedAt = cursor.getLong(4)
+                )
+            }
+        }
+        return result
+    }
+
+    override fun saveTrustedHostKey(key: TrustedHostKey) {
+        val values = ContentValues().apply {
+            put("host_key_address", key.hostKeyAddress)
+            put("key_type", key.keyType)
+            put("public_key_base64", key.publicKeyBase64)
+            put("fingerprint_sha256", key.fingerprintSha256)
+            put("added_at", key.addedAt)
+        }
+        writableDatabase.insertOrThrow(TABLE_TRUSTED_KEYS, null, values)
+    }
+
+    override fun deleteTrustedHostKeys(hostKeyAddress: String) {
+        writableDatabase.delete(
+            TABLE_TRUSTED_KEYS,
+            "host_key_address = ?",
+            arrayOf(hostKeyAddress)
+        )
+    }
+
     companion object {
         private const val DATABASE_NAME = "netssh.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
         private const val TABLE_HOSTS = "hosts"
+        private const val TABLE_TRUSTED_KEYS = "trusted_host_keys"
     }
 }
