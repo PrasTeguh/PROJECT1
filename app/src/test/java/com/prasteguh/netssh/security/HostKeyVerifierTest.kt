@@ -39,6 +39,18 @@ class HostKeyVerifierTest {
     }
 
     @Test
+    fun storageFailureRejectsApprovedUnknownKey() {
+        val store = InMemoryTrustedHostKeyStore(failWrites = true)
+        val verifier = HostKeyVerifier(store) { true }
+        val jsch = JSch()
+        verifier.configure(jsch)
+
+        assertEquals(HostKeyRepository.NOT_INCLUDED, jsch.hostKeyRepository.check(host, firstKey))
+        assertFalse(verifier.promptYesNo("unknown host"))
+        assertNull(store.find(host))
+    }
+
+    @Test
     fun matchingKeyIsAcceptedWithoutAnotherPrompt() {
         val store = InMemoryTrustedHostKeyStore()
         store.trust(host, firstKey)
@@ -62,13 +74,17 @@ class HostKeyVerifierTest {
         assertArrayEquals(firstKey, store.find(host))
     }
 
-    private class InMemoryTrustedHostKeyStore : TrustedHostKeyStore {
+    private class InMemoryTrustedHostKeyStore(
+        private val failWrites: Boolean = false
+    ) : TrustedHostKeyStore {
         private val keys = mutableMapOf<String, ByteArray>()
 
         override fun find(host: String): ByteArray? = keys[host]?.copyOf()
 
-        override fun trust(host: String, publicKey: ByteArray) {
+        override fun trust(host: String, publicKey: ByteArray): Boolean {
+            if (failWrites) return false
             keys[host] = publicKey.copyOf()
+            return true
         }
 
         override fun remove(host: String) {
