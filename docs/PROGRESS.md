@@ -183,6 +183,6 @@ Next task:
 - **Improved storage seam:** `TrustedHostKeyStore` enables deterministic unit tests; `TrustedHostStore` remains the app-private SharedPreferences implementation.
 - **Security cleanup:** pending unknown key bytes are consumed before the UI decision; rejection/timeout cannot leave a reusable pending key. Changed keys return CHANGED and never reach the unknown-key approval callback.
 - **Tests added:** approval coordinator approve/reject/timeout; verifier unknown approval, unknown rejection, matching key, and changed-key rejection with existing trust preserved.
-- **CI:** workflow now includes pull_request and runs unit tests before assembleDebug. The base branch workflow may need a follow-up commit to enable the PR trigger; no successful run is claimed until GitHub Actions reports completed/success.
+- **CI:** base-branch workflow now enables pull_request and runs unit tests before assembleDebug; the feature branch contains the same workflow. No successful run is claimed until GitHub Actions reports completed/success.
 - **Integration boundary:** this app does not yet have a live SSH connection/session flow. The UI bridge and verifier are prepared, but the future connection service must pass the same coordinator to HostKeyVerifier and call configure(jsch)/configureSession(session) before connect. No credential or authentication flow is present in TASK-SSH-03.
 - **Status:** source and unit tests implemented; awaiting CI compile/test evidence. Device-level validation against an SSH server remains necessary before production release.
