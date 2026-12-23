@@ -65,7 +65,8 @@ The application is built and distributed from GitHub. Development must remain po
 ### FR-03 — Host identity and trust
 - Display the SSH host-key algorithm and fingerprint.
 - First connection must require explicit user approval before credentials or commands are sent.
-- Store trusted host public-key records in app-private local storage (TASK-SSH-03 implementation uses SharedPreferences).\n- Bridge JSch's synchronous host-key callback to the UI using a bounded wait; do not block the Android main thread.
+- Store trusted host public-key records in app-private local storage (TASK-SSH-03 implementation uses SharedPreferences).
+- Bridge JSch's synchronous host-key callback to the UI using a bounded wait; do not block the Android main thread.
 - A changed host key must block the connection by default and show a clear warning; it must never be accepted through the unknown-key approval callback.
 - Provide a deliberate path to review/remove a trusted key.
 - Never disable host-key verification as a shortcut.
