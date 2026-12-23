@@ -1,6 +1,6 @@
 package com.prasteguh.netssh
 
-import android.util.Base64
+import java.util.Base64
 import com.jcraft.jsch.HostKey
 import com.jcraft.jsch.HostKeyRepository
 import com.jcraft.jsch.JSch
@@ -57,7 +57,7 @@ class SecureHostKeyRepository(
 
     @Synchronized
     override fun check(host: String, key: ByteArray): Int {
-        val encoded = Base64.encodeToString(key, Base64.NO_WRAP)
+        val encoded = Base64.getEncoder().encodeToString(key)
         val trusted = store.getTrustedHostKeys(host)
         val matching = trusted.firstOrNull { it.publicKeyBase64 == encoded }
         if (matching != null) {
@@ -130,7 +130,7 @@ class SecureHostKeyRepository(
 
     override fun getHostKey(): Array<HostKey> = store.getAllTrustedHostKeys().mapNotNull { record ->
         runCatching {
-            HostKey(record.hostKeyAddress, Base64.decode(record.publicKeyBase64, Base64.NO_WRAP))
+            HostKey(record.hostKeyAddress, Base64.getDecoder().decode(record.publicKeyBase64))
         }.getOrNull()
     }.toTypedArray()
 
@@ -150,7 +150,7 @@ class SecureHostKeyRepository(
     companion object {
         fun sha256Fingerprint(key: ByteArray): String {
             val digest = MessageDigest.getInstance("SHA-256").digest(key)
-            val encoded = android.util.Base64.encodeToString(digest, Base64.NO_WRAP or Base64.NO_PADDING)
+            val encoded = android.util.Base64.getEncoder().withoutPadding().encodeToString(digest)
             return "SHA256:$encoded"
         }
     }
