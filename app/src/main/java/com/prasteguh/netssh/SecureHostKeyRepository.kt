@@ -146,7 +146,7 @@ class SecureHostKeyRepository(
             .filter { type == null || it.keyType == type }
             .mapNotNull { record ->
                 runCatching {
-                    HostKey(record.hostKeyAddress, Base64.decode(record.publicKeyBase64, Base64.NO_WRAP))
+                    HostKey(record.hostKeyAddress, Base64.getDecoder().decode(record.publicKeyBase64))
                 }.getOrNull()
             }
             .toList()
@@ -157,7 +157,7 @@ class SecureHostKeyRepository(
     companion object {
         fun sha256Fingerprint(key: ByteArray): String {
             val digest = MessageDigest.getInstance("SHA-256").digest(key)
-            val encoded = android.util.Base64.getEncoder().withoutPadding().encodeToString(digest)
+            val encoded = Base64.getEncoder().withoutPadding().encodeToString(digest)
             return "SHA256:$encoded"
         }
     }
