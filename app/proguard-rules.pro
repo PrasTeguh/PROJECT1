@@ -1,0 +1,1 @@
+# NetSSH ProGuard rules
