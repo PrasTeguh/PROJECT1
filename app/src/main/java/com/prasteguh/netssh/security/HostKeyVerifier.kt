@@ -29,7 +29,7 @@ fun interface HostKeyApproval {
  * No password/private-key credential is requested or handled by this class.
  */
 class HostKeyVerifier(
-    private val trustedHosts: TrustedHostStore,
+    private val trustedHosts: TrustedHostKeyStore,
     private val approval: HostKeyApproval
 ) : UserInfo {
     private val repository = TrustedRepository(trustedHosts)
@@ -65,7 +65,7 @@ class HostKeyVerifier(
     override fun showMessage(message: String) = Unit
 
     private inner class TrustedRepository(
-        private val store: TrustedHostStore
+        private val store: TrustedHostKeyStore
     ) : HostKeyRepository {
         private val unknownKeys = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
 
