@@ -136,3 +136,14 @@ Next task:
 - Newest run at snapshot: https://github.com/PrasTeguh/PROJECT1/actions/runs/51308807678
 
 **Priority:** TASK-SSH-01 is a release gate. Inspect the failing Build APK logs and restore a green build before adding SSH dependencies or connection code. Do not mark M0/M1 build-verified until a completed successful run exists.
+
+
+## TASK-SSH-01 result — 2026-12-23
+
+- **Root cause:** Kotlin compilation errors in `MainActivity.kt`: missing `mutableStateOf` import (causing the state declarations to fail type resolution) and unsafe smart-cast use of delegated Compose state for the validation message.
+- **Fix commit:** `e6825a170c5302f5803299485f546036493c3134`
+- **Changes:** added the missing Compose runtime import and rendered the nullable validation message through a safe `let` binding. No SSH dependencies or unrelated refactors were introduced.
+- **CI verification:** GitHub Actions run #12 completed with **success**; job **Build debug APK** succeeded.
+- **Run URL:** https://github.com/PrasTeguh/PROJECT1/actions/runs/51309114505
+- **Acceptance:** baseline debug APK build is green. This confirms CI compilation and APK packaging; it does not replace on-device functional testing.
+- **Next task:** TASK-SSH-02 — compare Android-compatible SSH libraries and record the selected dependency and host-key verification strategy in an ADR before adding the dependency.
