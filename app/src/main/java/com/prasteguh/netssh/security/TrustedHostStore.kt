@@ -5,7 +5,8 @@ import android.util.Base64
 
 interface TrustedHostKeyStore {
     fun find(host: String): ByteArray?
-    fun trust(host: String, publicKey: ByteArray)
+    /** Returns false when durable persistence fails; callers must fail closed. */
+    fun trust(host: String, publicKey: ByteArray): Boolean
     fun remove(host: String)
 }
 
@@ -30,8 +31,8 @@ class TrustedHostStore(context: Context) : TrustedHostKeyStore {
     }
 
     @Synchronized
-    override fun trust(host: String, publicKey: ByteArray) {
-        preferences.edit()
+    override fun trust(host: String, publicKey: ByteArray): Boolean {
+        return preferences.edit()
             .putString(storageKey(host), Base64.encodeToString(publicKey, Base64.NO_WRAP))
             .commit()
     }
