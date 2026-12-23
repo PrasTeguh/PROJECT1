@@ -4,36 +4,40 @@ A clean, modern Android SSH client for network administrators.
 
 ## Project status
 
-**Version:** 0.1.0 — UI foundation
+**Version:** 0.2.0 — Host Manager foundation
 
-The first milestone establishes the Android app structure and a clean dashboard experience. SSH transport, host persistence, terminal emulation, and SFTP will be added in subsequent milestones.
+## Implemented
 
-## Design direction
+- Android project foundation with Kotlin and Jetpack Compose
+- Clean mobile dashboard and bottom navigation
+- Add Host form with name, address, port, username, and authentication preference
+- Local SQLite persistence for host profiles
+- Host list and delete action
+- GitHub Actions debug APK workflow
 
-- Simple, clean, professional, and modern
-- Light workspace UI with blue accents
-- Dark interactive terminal (planned)
-- Mobile-first navigation
+## Security
+
+Host profiles store connection metadata only. Passwords and private keys are not stored by this milestone. Credential prompts and Android Keystore-backed secret storage will be implemented with SSH authentication.
 
 ## Build
 
-The project uses Kotlin, Jetpack Compose, and Gradle.
-
-To build a debug APK locally:
+Run:
 
 ```bash
 gradle assembleDebug
 ```
 
-GitHub Actions automatically builds and uploads the debug APK when code is pushed to the `main` branch. You can also trigger the workflow manually from the Actions tab.
+GitHub Actions builds a debug APK on pushes to `main` and uploads it as the `NetSSH-debug-apk` artifact.
 
 ## Roadmap
 
 - [x] Android project foundation
 - [x] Initial dashboard and navigation UI
-- [x] GitHub Actions APK workflow
-- [ ] Add and save SSH hosts
+- [x] Add and save SSH host profiles
+- [x] Local SQLite host storage
+- [x] Delete saved host profiles
 - [ ] SSH password and key authentication
+- [ ] Host key verification and trust management
 - [ ] Interactive terminal sessions
 - [ ] SFTP file transfer
 - [ ] Connection history and security hardening
