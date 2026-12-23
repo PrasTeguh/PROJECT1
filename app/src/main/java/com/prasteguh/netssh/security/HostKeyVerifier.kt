@@ -25,8 +25,8 @@ fun interface HostKeyApproval {
 /**
  * Installs strict host-key verification for a JSch session.
  *
- * Unknown keys are accepted only after explicit approval. Changed keys are always rejected.
- * No password/private-key credential is requested or handled by this class.
+ * Unknown keys are accepted only after explicit approval and successful durable persistence.
+ * Changed keys are always rejected. No password/private-key credential is handled here.
  */
 class HostKeyVerifier(
     private val trustedHosts: TrustedHostKeyStore,
@@ -47,15 +47,14 @@ class HostKeyVerifier(
     override fun promptYesNo(message: String): Boolean {
         val prompt = pendingPrompt.getAndSet(null) ?: return false
         // Consume the exact key associated with this unknown-key prompt before asking the UI.
-        // A rejection, timeout, or UI failure must not leave stale key material pending.
+        // A rejection, timeout, UI failure, or storage failure must fail closed.
         val pendingKey = repository.pendingKeyFor(prompt.host) ?: return false
         val approved = try {
             approval.approve(prompt)
         } catch (_: Exception) {
             false
         }
-        if (approved) trustedHosts.trust(prompt.host, pendingKey)
-        return approved
+        return approved && trustedHosts.trust(prompt.host, pendingKey)
     }
 
     override fun getPassphrase(): String? = null
