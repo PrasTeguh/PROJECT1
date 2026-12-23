@@ -63,6 +63,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.prasteguh.netssh.security.HostKeyApprovalCoordinator
+import com.prasteguh.netssh.security.HostKeyTrustDialog
 
 private val Ink = Color(0xFF172033)
 private val Muted = Color(0xFF7B8495)
@@ -82,12 +84,14 @@ class MainActivity : ComponentActivity() {
 private fun NetSshApp() {
     val context = LocalContext.current
     val store = remember { HostStore(context.applicationContext) }
+    val hostKeyApproval = remember { HostKeyApprovalCoordinator() }
     val hosts = remember { mutableStateListOf<SshHost>() }
     var selectedTab by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) { hosts.addAll(store.getHosts()) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
+        HostKeyTrustDialog(coordinator = hostKeyApproval)
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
                 when (selectedTab) {
