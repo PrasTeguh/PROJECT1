@@ -31,12 +31,16 @@ object SshSessionConnector {
                     val passphraseBytes = authentication.passphrase
                         ?.takeIf { it.isNotEmpty() }
                         ?.toByteArray(Charsets.UTF_8)
-                    jsch.addIdentity(
-                        "netssh-imported-key",
-                        authentication.privateKeyBytes,
-                        null,
-                        passphraseBytes
-                    )
+                    try {
+                        jsch.addIdentity(
+                            "netssh-imported-key",
+                            authentication.privateKeyBytes,
+                            null,
+                            passphraseBytes
+                        )
+                    } finally {
+                        passphraseBytes?.fill(0)
+                    }
                 }
             }
 
