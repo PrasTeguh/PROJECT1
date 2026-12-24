@@ -196,3 +196,16 @@ Next task:
 - **Latest source commit:** `31fd87b4ce6ab190ef6be534e573bfba9df2f4e5` (branch `task-ssh-03-host-key-trust`). No Actions run is currently associated with this latest commit; the previous successful run does not validate the new hardening change.
 - **Integration gap:** MainActivity currently mounts the dialog, but no connection service exists to pass the coordinator into `HostKeyVerifier` and execute a real SSH connection. This task therefore has not passed device/server end-to-end acceptance.
 - **Status:** source implementation and earlier CI are confirmed; latest hardening CI and device-level verification remain open. Keep PR #2 as Draft.
+
+
+## TASK-SSH-03 acceptance checkpoint — 2026-12-24
+
+- **Implementation branch:** `task-ssh-03-host-key-trust`; PR #2 remains open and unmerged.
+- **Latest implementation commit:** `24564a23251aac7ed76017e74442cab518443744`.
+- **CI evidence:** GitHub Actions run #40 (`51477478361`) completed with `success` for this exact commit. The `Run unit tests`, `Build APK`, and `Upload APK` steps all passed. [Run #40](https://github.com/PrasTeguh/PROJECT1/actions/runs/51477478361).
+- **Implemented flow:** saved host profile → Verify → SSH key exchange → unknown-key SHA-256 confirmation → persist approved public host key → disconnect before user authentication. Matching keys are accepted; changed keys are rejected; rejection, timeout, and persistence failure fail closed.
+- **Unit coverage:** explicit approval, explicit rejection, timeout, unknown-key persistence, matching-key acceptance, changed-key rejection with prior trust preserved, and persistence failure.
+- **Not yet proven:** live end-to-end behavior on a physical Android device against a reachable SSH server. CI does not prove Android UI interaction, Android networking, SSH server interoperability, or the real first-connect/reconnect/changed-key scenarios.
+- **Acceptance decision:** implementation + unit tests + APK build are green, but TASK-SSH-03 is **not fully accepted for handoff** until device/server checks pass. Do not start TASK-SSH-04 yet.
+- **Required external test:** install the APK on an Android device and test (1) first connection shows the exact server fingerprint and explicit trust, (2) reconnect with the same key does not prompt, (3) rejection blocks the connection and stores nothing, and (4) a changed server key is blocked without replacing the stored key. The server administrator should provide the expected SHA-256 fingerprint through a trusted channel.
+- **Security boundary:** do not send SSH passwords or private keys during TASK-SSH-03; do not treat the Verify action as a logged-in SSH session or terminal.
