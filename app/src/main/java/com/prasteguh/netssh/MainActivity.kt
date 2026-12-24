@@ -103,6 +103,9 @@ private fun NetSshApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val hostKeyRepository = remember { SecureHostKeyRepository(store) }
+    val credentialVault = remember { CredentialVault(context.applicationContext) }
+    var rememberCredentials by remember { mutableStateOf(false) }
+    var usingSavedCredential by remember { mutableStateOf(false) }
     var credentialHost by remember { mutableStateOf<SshHost?>(null) }
     var password by remember { mutableStateOf("") }
     var keyHost by remember { mutableStateOf<SshHost?>(null) }
@@ -158,6 +161,8 @@ private fun NetSshApp() {
             when (result) {
                 is SshConnectResult.Connected -> {
                     try {
+                        if (rememberCredentials) credentialVault.save(host, authentication)
+                        usingSavedCredential = false
                         val terminal = withContext(Dispatchers.IO) {
                             SshTerminalController.open(
                                 session = result.session,
@@ -263,13 +268,20 @@ private fun NetSshApp() {
                         },
                         onConnect = { host ->
                             connectionError = null
-                            if (host.authMethod == "SSH Key") {
+                            val savedAuthentication = credentialVault.load(host)
+                            if (savedAuthentication != null) {
+                                usingSavedCredential = true
+                                rememberCredentials = true
+                                startConnection(host, savedAuthentication)
+                            } else if (host.authMethod == "SSH Key") {
+                                rememberCredentials = false
                                 keyHost = host
                                 privateKeyBytes?.fill(0)
                                 privateKeyBytes = null
                                 keyPassphrase = ""
                                 privateKeyPicker.launch(arrayOf("*/*"))
                             } else {
+                                rememberCredentials = false
                                 credentialHost = host
                                 password = ""
                             }
@@ -318,6 +330,13 @@ private fun NetSshApp() {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("${host.username}@${host.address}:${host.port}", color = Muted, fontSize = 12.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(checked = rememberCredentials, onCheckedChange = { rememberCredentials = it })
+                        Column {
+                            Text("Ingat kredensial", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text("Simpan terenkripsi di perangkat ini", color = Muted, fontSize = 11.sp)
+                        }
+                    }
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
@@ -392,6 +411,13 @@ private fun NetSshApp() {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("${host.username}@${host.address}:${host.port}", color = Muted, fontSize = 12.sp)
                         Text("Private key loaded in memory. Leave passphrase empty if the key is not encrypted.", color = Muted, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(checked = rememberCredentials, onCheckedChange = { rememberCredentials = it })
+                            Column {
+                                Text("Ingat kredensial", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text("Simpan key dan passphrase terenkripsi", color = Muted, fontSize = 11.sp)
+                            }
+                        }
                         OutlinedTextField(
                             value = keyPassphrase,
                             onValueChange = { keyPassphrase = it },
