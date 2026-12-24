@@ -21,7 +21,7 @@ Build: GitHub Actions debug APK workflow
 | SSH library selection | Selected for integration spike | JSch maintained fork 2.28.9; Android runtime validation remains required |
 | Host-key verification | Implemented; Android connection test passed | Persistent JSch repository, explicit unknown-key approval, changed-key block, SHA-256 fingerprint; changed-key hardware test excluded due to limited access to production Cisco SSH configuration |
 | SSH password authentication | Implemented; Android connection test passed | Prompted at connect time; transient in memory; not persisted or logged |
-| SSH private-key authentication | Implemented in source; automated validation pending | Android document picker, encrypted-key passphrase, JSch public-key mode, transient key handling; live endpoint test pending |
+| SSH private-key authentication | Implemented; automated tests and APK build passed | Android document picker, encrypted-key passphrase, RSA/ECDSA/ED25519 import tests; live endpoint test pending |
 | Interactive terminal | Not started | PTY, streaming output/input, cleanup |
 | SFTP | Not started | Depends on stable SSH session layer |
 | Connection history | Not started | Metadata only; no secrets |
@@ -34,7 +34,7 @@ Build: GitHub Actions debug APK workflow
 - [x] M0 — Android foundation and GitHub Actions workflow source
 - [x] M1 — Host Manager and SQLite host metadata source
 - [x] M2 — SSH dependency decision and host-key verification (implementation, CI, and successful Android SSH connection; changed-key hardware test explicitly excluded)
-- [ ] M3 — Password and private-key authentication (implementation in progress; live key-auth test pending)
+- [ ] M3 — Password and private-key authentication (implementation and CI passed; live key-auth test pending)
 - [ ] M4 — Interactive terminal and session lifecycle
 - [ ] M5 — SFTP
 - [ ] M6 — History, hardening, and release readiness
@@ -282,3 +282,15 @@ Next task:
 - Replaced the attempted generated Ed25519 key with a static, non-production OpenSSH Ed25519 test fixture; kept generated RSA and ECDSA import tests, encrypted RSA import, and wrong-passphrase rejection checks.
 - Runs #80–#84 failed while exercising the unsupported Ed25519 fixture-generation path and/or earlier revisions of the same test. Fixes are committed; runs #85 (ECDSA test correction) and #86 (OpenSSH Ed25519 fixture) are in progress and must pass before declaring the expanded test set green.
 - A further UI hardening change clears the password when the password dialog is dismissed; its verification is included in subsequent CI runs.
+
+
+### TASK-SSH-04 verification checkpoint — 2026-12-24
+
+- **Branch:** `feature/ssh-04-authentication`; current verified commit: `4023ebd100c0ee742373a414cd54a2ad5e53c22a`.
+- **CI:** GitHub Actions runs #85, #86, and #87 completed with `success`. Run #87 includes successful unit tests, debug APK build, and artifact upload.
+- **Latest run:** https://github.com/PrasTeguh/PROJECT1/actions/runs/51501539173.
+- **Artifact:** `NetSSH-debug-apk`, 16,222,853 bytes; SHA-256 `8441458f0c5d0208fd22d5097ab59d3cd06fa880b3fe5196a6ce8a1d202c07bf`; expires 2027-01-07.
+- **Automated key coverage:** generated RSA and ECDSA private-key import; encrypted RSA import; wrong-passphrase rejection; static OpenSSH ED25519 private-key import; bounded file-reader boundary cases.
+- **Implementation review:** strict host-key verification is still configured before the SSH network handshake; key/passphrase data is transient and no credential persistence was introduced.
+- **Still pending:** end-to-end public-key authentication against a separate authorized SSH test endpoint with the matching public key. The production Cisco Catalyst 2960X must not be reconfigured to perform this test.
+- **Decision:** implementation and CI build/test are green, but TASK-SSH-04 remains open until the live private-key authentication test can be performed or the project explicitly accepts a documented test-environment exclusion.
