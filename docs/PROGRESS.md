@@ -274,3 +274,11 @@ Next task:
 - Password and passphrase state is now cleared after an authentication failure; this follow-up is being checked by Actions run #81.
 - **Still not complete:** live public-key authentication against a separate authorized SSH test endpoint. The production Cisco Catalyst 2960X is not to be reconfigured for this test. No live private-key authentication claim is made until such an endpoint is available.
 - Current branch remains `feature/ssh-04-authentication`; no merge to `main` has been performed.
+
+
+### TASK-SSH-04 test follow-up — 2026-12-24
+
+- Expanded key import tests exposed a limitation in JSch's test-key generation path: its Ed25519 KeyPair object does not implement the private-key serialization method used to generate a fixture. This was a test-fixture issue, not a runtime app failure.
+- Replaced the attempted generated Ed25519 key with a static, non-production OpenSSH Ed25519 test fixture; kept generated RSA and ECDSA import tests, encrypted RSA import, and wrong-passphrase rejection checks.
+- Runs #80–#84 failed while exercising the unsupported Ed25519 fixture-generation path and/or earlier revisions of the same test. Fixes are committed; runs #85 (ECDSA test correction) and #86 (OpenSSH Ed25519 fixture) are in progress and must pass before declaring the expanded test set green.
+- A further UI hardening change clears the password when the password dialog is dismissed; its verification is included in subsequent CI runs.
