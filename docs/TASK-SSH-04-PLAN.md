@@ -1,0 +1,58 @@
+# TASK-SSH-04 — Credentials and Authentication Plan
+
+Status: In progress (planning and source review)
+Branch: `feature/ssh-04-authentication`
+Base commit: `5b7e06f960b30c80e812d9fb703796f23ca1e44f`
+
+## Goal
+
+Complete secure SSH authentication for saved host profiles while preserving the verified host-key trust boundary established in TASK-SSH-03.
+
+## Current baseline
+
+- Password authentication is already wired through the connect dialog and `SshSessionConnector`.
+- Password values are held transiently in Compose state, passed to JSch, and cleared after successful connection/rejection handling; they are not stored in SQLite.
+- Host key verification is configured before `Session.connect()`.
+- Host profiles already expose an authentication method choice (`Password` / `SSH Key`), but SSH Key is not yet implemented.
+- CI baseline: Actions run #57 completed successfully on TASK-SSH-03 commit `dc8c2519f9422deb8afbb51449c19b455b877ef3`.
+
+## Scope
+
+1. Preserve and harden password authentication.
+2. Implement user-selected private-key authentication using Android's system document picker.
+3. Support encrypted private keys with an explicit passphrase prompt, where supported by the pinned JSch library.
+4. Keep private-key bytes and passphrases in memory only for the connection attempt; do not store them in SQLite, logs, analytics, or crash messages.
+5. Continue to enforce strict host-key verification before any authentication attempt.
+6. Provide safe, actionable authentication error messages without exposing credentials or key material.
+
+## Planned implementation areas
+
+- `MainActivity.kt`: select credential UI based on the host's configured auth method; launch Android document picker for SSH key files; read selected content only for the active attempt; clear transient buffers/state after completion/cancel.
+- `SshSessionConnector.kt`: accept an explicit authentication input (password or private-key bytes/passphrase) and configure JSch identity before connect while retaining strict host-key configuration.
+- New credential model/helper: represent password and private-key authentication without persistence or logging.
+- Tests: validate authentication input routing, invalid/empty input handling, and safe failure mapping. Add connector-level tests only where the JSch/session APIs can be tested deterministically without a real network.
+- `docs/PROGRESS.md`: record commits, CI evidence, manual test evidence, and any environment-dependent exclusions.
+
+## Security requirements
+
+- Never disable strict host-key checking.
+- Never send credentials before host-key approval.
+- Do not write private key material or passphrases to disk/database/logs.
+- Do not retain Android document access beyond the minimum needed for the connection attempt unless a separately reviewed design requires it.
+- Do not claim private-key authentication is device-verified until tested against a reachable SSH server configured with the matching public key.
+- If key parsing or format support is uncertain, fail safely with a clear message; do not silently fall back to password authentication.
+
+## Acceptance criteria
+
+- Existing password-based connection behavior remains functional.
+- SSH Key profiles can select a key file and authenticate using supported key formats.
+- Encrypted keys request a passphrase and never persist it.
+- Unknown host key approval still occurs before authentication; changed host keys remain blocked.
+- Unit tests and GitHub Actions build pass.
+- Live private-key authentication is recorded as pending if no authorized test SSH endpoint is available.
+
+## Out of scope
+
+- Interactive terminal/PTY and command streaming (TASK-SSH-05).
+- SFTP (TASK-SSH-06).
+- Persistent credential storage or automatic key management.
