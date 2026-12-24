@@ -126,3 +126,10 @@ This is a target layout, not a claim that all listed files exist. Keep changes s
 ## 8. Architecture decisions
 
 Record decisions in `docs/adr/` using `ADR-000-template.md`. Include context, options, decision, security implications, and consequences. At minimum, write an ADR for the SSH library and host-key trust strategy before implementation.
+
+
+## 9. TASK-SSH-05 terminal implementation update
+
+After SSH authentication succeeds and the host key is trusted, NetSSH opens a JSch `ChannelShell` with an `xterm-256color` PTY. A dedicated reader thread streams remote output into bounded Compose state; user input is written on an I/O dispatcher. Explicit disconnect, stream termination, PTY-open failure, and composition disposal close the channel and SSH session. Terminal output remains in memory only and is not persisted.
+
+Current implementation is a basic line-oriented terminal UI, not a full terminal emulator. ANSI rendering, dynamic resize, control-key toolbar, and full-screen TUI compatibility remain future enhancements.
