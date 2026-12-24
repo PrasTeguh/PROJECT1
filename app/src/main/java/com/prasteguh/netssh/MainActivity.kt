@@ -162,6 +162,7 @@ private fun NetSshApp() {
                 is SshConnectResult.Connected -> {
                     try {
                         if (rememberCredentials) credentialVault.save(host, authentication)
+                        else credentialVault.delete(host)
                         usingSavedCredential = false
                         val terminal = withContext(Dispatchers.IO) {
                             SshTerminalController.open(
@@ -264,6 +265,7 @@ private fun NetSshApp() {
                         },
                         onDelete = { host ->
                             store.deleteHost(host.id)
+                            credentialVault.delete(host)
                             hosts.remove(host)
                         },
                         onConnect = { host ->
