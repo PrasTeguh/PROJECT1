@@ -220,7 +220,10 @@ private fun NetSshApp() {
                     pendingHostKey = null
                     val approvedHost = pendingHost
                     pendingHost = null
-                    if (approvedHost != null) startConnection(approvedHost, password)
+                    if (approvedHost != null) {
+                        credentialHost = approvedHost
+                        startConnection(approvedHost, password)
+                    }
                 }
             },
             onReject = {
