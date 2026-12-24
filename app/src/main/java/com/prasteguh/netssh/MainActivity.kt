@@ -41,7 +41,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -53,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,6 +67,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jcraft.jsch.Session
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Ink = Color(0xFF172033)
 private val Muted = Color(0xFF7B8495)
@@ -85,6 +92,40 @@ private fun NetSshApp() {
     val store = remember { HostStore(context.applicationContext) }
     val hosts = remember { mutableStateListOf<SshHost>() }
     var selectedTab by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val hostKeyRepository = remember { SecureHostKeyRepository(store) }
+    var credentialHost by remember { mutableStateOf<SshHost?>(null) }
+    var password by remember { mutableStateOf("") }
+    var pendingHostKey by remember { mutableStateOf<PendingHostKey?>(null) }
+    var connectionError by remember { mutableStateOf<String?>(null) }
+    var connecting by remember { mutableStateOf(false) }
+    var activeSession by remember { mutableStateOf<Session?>(null) }
+    var activeHost by remember { mutableStateOf<SshHost?>(null) }
+
+    fun startConnection(host: SshHost, secret: String) {
+        connecting = true
+        connectionError = null
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                SshSessionConnector.connect(host, secret, hostKeyRepository)
+            }
+            connecting = false
+            when (result) {
+                is SshConnectResult.Connected -> {
+                    activeSession = result.session
+                    activeHost = host
+                    credentialHost = null
+                    password = ""
+                    pendingHostKey = null
+                }
+                is SshConnectResult.HostKeyRejected -> {
+                    credentialHost = null
+                    pendingHostKey = result.pending
+                }
+                is SshConnectResult.Failed -> connectionError = result.message
+            }
+        }
+    }
 
     LaunchedEffect(Unit) { hosts.addAll(store.getHosts()) }
 
@@ -102,6 +143,11 @@ private fun NetSshApp() {
                         onDelete = { host ->
                             store.deleteHost(host.id)
                             hosts.remove(host)
+                        },
+                        onConnect = { host ->
+                            credentialHost = host
+                            password = ""
+                            connectionError = null
                         }
                     )
                     2 -> SimplePage("Activity", "Your recent connection history.", Icons.Outlined.History, "No recent activity")
@@ -132,6 +178,77 @@ private fun NetSshApp() {
                 }
             }
         }
+    }
+
+    credentialHost?.let { host ->
+        AlertDialog(
+            onDismissRequest = { if (!connecting) credentialHost = null },
+            title = { Text("Connect to ${host.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("${host.username}@${host.address}:${host.port}", color = Muted, fontSize = 12.sp)
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text("Password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    connectionError?.let { Text(it, color = Color(0xFFCB3D48), fontSize = 12.sp) }
+                    if (connecting) CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = password.isNotEmpty() && !connecting,
+                    onClick = { startConnection(host, password) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                ) { Text(if (connecting) "Connecting…" else "Connect") }
+            },
+            dismissButton = { TextButton(enabled = !connecting, onClick = { credentialHost = null }) { Text("Cancel") } }
+        )
+    }
+
+    pendingHostKey?.let { pending ->
+        HostKeyApprovalDialog(
+            pending = pending,
+            onApproveUnknownKey = {
+                if (hostKeyRepository.approvePendingUnknownKey()) {
+                    pendingHostKey = null
+                    val host = hosts.firstOrNull {
+                        "${it.address}:${it.port}" == pending.hostKeyAddress ||
+                            it.address == pending.hostKeyAddress
+                    }
+                    if (host != null) credentialHost = host
+                }
+            },
+            onReject = {
+                hostKeyRepository.rejectPendingKey()
+                pendingHostKey = null
+                password = ""
+            }
+        )
+    }
+
+    activeSession?.let { session ->
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("SSH connected", color = Green) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(activeHost?.name ?: "Remote host", fontWeight = FontWeight.SemiBold)
+                    Text("Secure SSH session established. Host key is trusted.", color = Muted, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    scope.launch { withContext(Dispatchers.IO) { session.disconnect() } }
+                    activeSession = null
+                    activeHost = null
+                }, colors = ButtonDefaults.buttonColors(containerColor = Blue)) { Text("Disconnect") }
+            }
+        )
     }
 }
 
@@ -220,7 +337,8 @@ private fun MetricCard(
 private fun HostsScreen(
     hosts: List<SshHost>,
     onSave: (SshHost) -> Unit,
-    onDelete: (SshHost) -> Unit
+    onDelete: (SshHost) -> Unit,
+    onConnect: (SshHost) -> Unit
 ) {
     var showForm by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
@@ -253,7 +371,7 @@ private fun HostsScreen(
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(hosts, key = { it.id }) { host ->
-                    HostCard(host = host, onDelete = { onDelete(host) })
+                    HostCard(host = host, onDelete = { onDelete(host) }, onConnect = { onConnect(host) })
                 }
             }
         }
@@ -267,7 +385,7 @@ private fun HostsScreen(
 }
 
 @Composable
-private fun HostCard(host: SshHost, onDelete: () -> Unit) {
+private fun HostCard(host: SshHost, onDelete: () -> Unit, onConnect: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
             .border(1.dp, Line, RoundedCornerShape(16.dp)).padding(15.dp),
@@ -286,6 +404,7 @@ private fun HostCard(host: SshHost, onDelete: () -> Unit) {
                 Text("Legacy SSH compatibility enabled", color = Color(0xFF9A6415), fontSize = 10.sp)
             }
         }
+        TextButton(onClick = onConnect) { Text("Connect", color = Blue, fontSize = 12.sp) }
         Icon(
             Icons.Outlined.DeleteOutline,
             contentDescription = "Delete host",
