@@ -2,7 +2,6 @@ package com.prasteguh.netssh.security
 
 import com.jcraft.jsch.JSch
 import com.jcraft.jsch.JSchException
-import com.prasteguh.netssh.SshHost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -25,14 +24,14 @@ class HostConnectionService(
         data class Failed(val reason: String) : Result
     }
 
-    suspend fun verifyHost(host: SshHost): Result = withContext(Dispatchers.IO) {
+    suspend fun verifyHost(username: String, address: String, port: Int): Result = withContext(Dispatchers.IO) {
         val jsch = JSch()
         val verifier = HostKeyVerifier(trustedHosts, approval)
         verifier.configure(jsch)
 
         var session: com.jcraft.jsch.Session? = null
         try {
-            session = jsch.getSession(host.username, host.address, host.port)
+            session = jsch.getSession(username, address, port)
             verifier.configureSession(session)
             // Do not send credentials in TASK-SSH-03. This still performs the SSH
             // key exchange, so JSch must validate the server host key before auth.
