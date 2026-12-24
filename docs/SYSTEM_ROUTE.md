@@ -67,8 +67,8 @@ flowchart TD
 | Data | Storage | Rule |
 |---|---|---|
 | Host name, address, port, username, auth preference | SQLite | Current implementation |
-| Password | Memory only initially | Never in host profile or logs |
-| Private key | User-selected secure source / memory | Never in host profile or logs |
+| Password | Android Keystore-encrypted app-private credential vault (opt-in) | Never in host profile or logs; delete on opt-out/host deletion |
+| Private key | Android Keystore-encrypted app-private credential vault (opt-in) | Never in host profile or logs; delete on opt-out/host deletion |
 | Trusted host key fingerprint | Local trust store (planned) | Changed key blocks connection |
 | Terminal output | UI memory / bounded scrollback | Do not persist by default |
 | Connection history | Local database (planned) | No credentials or private key material |
@@ -133,3 +133,8 @@ Record decisions in `docs/adr/` using `ADR-000-template.md`. Include context, op
 After SSH authentication succeeds and the host key is trusted, NetSSH opens a JSch `ChannelShell` with an `xterm-256color` PTY. A dedicated reader thread streams remote output into bounded Compose state; user input is written on an I/O dispatcher. Explicit disconnect, stream termination, PTY-open failure, and composition disposal close the channel and SSH session. Terminal output remains in memory only and is not persisted.
 
 Current implementation is a basic line-oriented terminal UI, not a full terminal emulator. ANSI rendering, dynamic resize, control-key toolbar, and full-screen TUI compatibility remain future enhancements.
+
+
+## 10. TASK-SSH-06A — Remember Credentials
+
+The user may explicitly opt in from the password or private-key connection prompt. `CredentialVault` encrypts credential records with AES-GCM; the AES key is generated in Android Keystore and is not exported. Only ciphertext and IV are kept in app-private preferences. On reconnect, the vault is consulted and the existing SSH connector still performs host-key verification before authentication. A failed saved credential is removed and the user is asked to authenticate again. Disabling remember on a successful login or deleting the host removes the saved record. Device-level verification remains an acceptance gate.
