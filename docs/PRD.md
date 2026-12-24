@@ -65,8 +65,9 @@ The application is built and distributed from GitHub. Development must remain po
 ### FR-03 — Host identity and trust
 - Display the SSH host-key algorithm and fingerprint.
 - First connection must require explicit user approval before credentials or commands are sent.
-- Store trusted host-key records locally.
-- A changed host key must block the connection by default and show a clear warning.
+- Store trusted host public-key records in app-private local storage (TASK-SSH-03 implementation uses SharedPreferences).
+- Bridge JSch's synchronous host-key callback to the UI using a bounded wait; do not block the Android main thread.
+- A changed host key must block the connection by default and show a clear warning; it must never be accepted through the unknown-key approval callback.
 - Provide a deliberate path to review/remove a trusted key.
 - Never disable host-key verification as a shortcut.
 
@@ -165,7 +166,7 @@ A task is complete only when:
 - Final SSH library and exact pinned version.
 - Supported private-key formats and encrypted-key passphrase UX.
 - Terminal emulator strategy and ANSI/PTY feature level.
-- Trusted-host storage and backup/export policy.
+- Trusted-host backup/export policy (host-key trust implementation uses app-private SharedPreferences; backup policy remains to be finalized).
 - Release signing and distribution approach.
 
 Each decision must be documented in an Architecture Decision Record (ADR) before it becomes a hard dependency.

@@ -13,7 +13,7 @@ flowchart TD
     CS --> SSH[SSH Client Adapter]
     SSH --> NET[Wi-Fi / LAN / Internet]
     SSH --> TRUST[Host Key Verifier]
-    TRUST --> TK[(Trusted Host Keys)]
+    TRUST --> TK[(Trusted Host Keys: app-private SharedPreferences)]
     SSH --> AUTH[Credential Provider]
     AUTH --> SEC[Android Keystore / in-memory secret]
     SSH --> TERM[Interactive PTY Stream]
@@ -53,9 +53,9 @@ flowchart TD
 2. Repository loads host metadata. It must not return stored passwords/private keys.
 3. Connection service validates address, port, and username.
 4. SSH transport negotiates the server host key.
-5. Host-key verifier compares the key with the trusted-host repository.
-6. If unknown, pause and ask the user to approve the displayed fingerprint. Do not send credentials before approval.
-7. If changed, abort and show a warning. Never silently replace the trusted key.
+5. Host-key verifier compares the raw server public key with the trusted-host repository.
+6. If unknown, JSch pauses in strict ask mode and the trust callback must display algorithm + SHA-256 fingerprint. Only explicit approval persists the key and allows the handshake to continue. Do not send credentials before approval.
+7. If changed, the repository returns CHANGED and the verifier rejects the prompt. Abort and show a warning. Never silently replace the trusted key.
 8. After trust is established, request the required credential.
 9. Authenticate and open a PTY shell.
 10. Stream output to the terminal state and send user input through the channel.
@@ -69,7 +69,7 @@ flowchart TD
 | Host name, address, port, username, auth preference | SQLite | Current implementation |
 | Password | Memory only initially | Never in host profile or logs |
 | Private key | User-selected secure source / memory | Never in host profile or logs |
-| Trusted host key fingerprint | Local trust store (planned) | Changed key blocks connection |
+| Trusted host public key | App-private SharedPreferences (implemented on TASK-SSH-03 branch) | Matching accepted; changed key blocks connection |
 | Terminal output | UI memory / bounded scrollback | Do not persist by default |
 | Connection history | Local database (planned) | No credentials or private key material |
 | App signing material | GitHub Actions secrets (future release) | Never commit to repository |
@@ -84,14 +84,16 @@ app/src/main/
     HostStore.kt                    # SQLite host metadata (existing)
     data/
       HostRepository.kt             # Repository abstraction (planned)
-      TrustedHostStore.kt           # Trusted host fingerprints (planned)
+      TrustedHostStore.kt           # Trusted host public keys (implemented in TASK-SSH-03)
+      HostKeyApprovalCoordinator.kt # Worker-to-Compose explicit decision bridge
+      HostKeyTrustDialog.kt         # Fingerprint confirmation UI
       ConnectionHistoryStore.kt     # History persistence (planned)
     domain/
       SshHost.kt                    # Domain model (planned; may initially reuse existing model)
       ConnectionState.kt            # Connection state model (planned)
     ssh/
       SshClient.kt                  # SSH library adapter (planned)
-      HostKeyVerifier.kt            # Host-key verification (planned)
+      HostKeyVerifier.kt            # JSch host-key verification (implemented in TASK-SSH-03)
       CredentialProvider.kt         # Secret acquisition boundary (planned)
       SshSessionManager.kt          # Session lifecycle (planned)
     terminal/

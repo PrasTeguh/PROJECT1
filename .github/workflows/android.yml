@@ -2,6 +2,8 @@ name: Android APK
 
 on:
   push:
+    branches: [ "main", "task-ssh-03-host-key-trust" ]
+  pull_request:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]

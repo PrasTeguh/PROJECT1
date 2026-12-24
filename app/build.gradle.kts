@@ -53,4 +53,5 @@ dependencies {
     implementation("com.github.mwiede:jsch:2.28.9")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")
 }

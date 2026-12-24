@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +64,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.prasteguh.netssh.security.HostKeyApprovalCoordinator
+import com.prasteguh.netssh.security.HostKeyTrustDialog
+import com.prasteguh.netssh.security.HostConnectionService
+import com.prasteguh.netssh.security.TrustedHostStore
+import kotlinx.coroutines.launch
 
 private val Ink = Color(0xFF172033)
 private val Muted = Color(0xFF7B8495)
@@ -82,18 +88,41 @@ class MainActivity : ComponentActivity() {
 private fun NetSshApp() {
     val context = LocalContext.current
     val store = remember { HostStore(context.applicationContext) }
+    val hostKeyApproval = remember { HostKeyApprovalCoordinator() }
+    val hostConnection = remember { HostConnectionService(TrustedHostStore(context.applicationContext), hostKeyApproval) }
+    val scope = rememberCoroutineScope()
+    var connectionMessage by remember { mutableStateOf<String?>(null) }
     val hosts = remember { mutableStateListOf<SshHost>() }
     var selectedTab by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) { hosts.addAll(store.getHosts()) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
+        HostKeyTrustDialog(coordinator = hostKeyApproval)
+        connectionMessage?.let { message ->
+            AlertDialog(
+                onDismissRequest = { connectionMessage = null },
+                title = { Text("SSH host verification") },
+                text = { Text(message) },
+                confirmButton = { TextButton(onClick = { connectionMessage = null }) { Text("OK") } }
+            )
+        }
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
                 when (selectedTab) {
                     0 -> DashboardScreen(hostCount = hosts.size, onAddHost = { selectedTab = 1 })
                     1 -> HostsScreen(
                         hosts = hosts,
+                        onConnect = { host ->
+                            scope.launch {
+                                connectionMessage = when (val result = hostConnection.verifyHost(host.username, host.address, host.port)) {
+                                    HostConnectionService.Result.HostVerified -> "Host identity verified."
+                                    HostConnectionService.Result.AuthenticationRequired -> "Host identity verified. Login credentials are not part of TASK-SSH-03 yet."
+                                    HostConnectionService.Result.RejectedOrChangedHostKey -> "Connection blocked: the host key was rejected or changed."
+                                    is HostConnectionService.Result.Failed -> "SSH verification failed: ${result.reason}"
+                                }
+                            }
+                        },
                         onSave = { host ->
                             val saved = store.addHost(host)
                             hosts.add(saved)
@@ -218,6 +247,7 @@ private fun MetricCard(
 @Composable
 private fun HostsScreen(
     hosts: List<SshHost>,
+    onConnect: (SshHost) -> Unit,
     onSave: (SshHost) -> Unit,
     onDelete: (SshHost) -> Unit
 ) {
@@ -252,7 +282,7 @@ private fun HostsScreen(
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(hosts, key = { it.id }) { host ->
-                    HostCard(host = host, onDelete = { onDelete(host) })
+                    HostCard(host = host, onConnect = { onConnect(host) }, onDelete = { onDelete(host) })
                 }
             }
         }
@@ -266,7 +296,7 @@ private fun HostsScreen(
 }
 
 @Composable
-private fun HostCard(host: SshHost, onDelete: () -> Unit) {
+private fun HostCard(host: SshHost, onConnect: () -> Unit, onDelete: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
             .border(1.dp, Line, RoundedCornerShape(16.dp)).padding(15.dp),
@@ -282,6 +312,7 @@ private fun HostCard(host: SshHost, onDelete: () -> Unit) {
             Text("${host.username}@${host.address}:${host.port}", color = Muted, fontSize = 12.sp)
             Text(host.authMethod, color = Blue, fontSize = 11.sp)
         }
+        TextButton(onClick = onConnect) { Text("Verify", color = Blue) }
         Icon(
             Icons.Outlined.DeleteOutline,
             contentDescription = "Delete host",

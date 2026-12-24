@@ -19,7 +19,7 @@ Build: GitHub Actions debug APK workflow
 | Local host storage | Done in source | SQLite stores connection metadata |
 | Credential storage | Not started | Password/private key are not stored |
 | SSH library selection | Selected for integration spike | JSch maintained fork 2.28.9; Android runtime validation remains required |
-| Host-key verification | Not started | Mandatory before sending credentials |
+| Host-key verification | Implemented on feature branch; earlier CI passed, latest hardening CI pending | Persistent trust store, JSch verifier, Compose approval dialog, fail-closed persistence, and unit tests added |
 | SSH password authentication | Not started | Pending secure trust flow |
 | SSH private-key authentication | Not started | Key format and passphrase UX to decide |
 | Interactive terminal | Not started | PTY, streaming output/input, cleanup |
@@ -33,7 +33,7 @@ Build: GitHub Actions debug APK workflow
 
 - [x] M0 — Android foundation and GitHub Actions workflow source
 - [x] M1 — Host Manager and SQLite host metadata source
-- [ ] M2 — SSH dependency decision and host-key verification (library decision recorded; host-key implementation pending)
+- [ ] M2 — SSH dependency decision and host-key verification (source + unit tests implemented; prior CI passed; latest hardening commit and device evidence pending)
 - [ ] M3 — Password and private-key authentication
 - [ ] M4 — Interactive terminal and session lifecycle
 - [ ] M5 — SFTP
@@ -160,3 +160,52 @@ Next task:
 - **Files changed:** `app/build.gradle.kts`, `docs/adr/ADR-001-ssh-library.md`.
 - **Build status:** dependency-resolution and APK build verification is pending GitHub Actions after these commits. Do not mark TASK-SSH-02 complete until the run is completed successfully.
 - **Next task:** after CI passes, TASK-SSH-03 — implement persistent host-key trust and unknown/matching/changed/rejected key flows.
+
+
+## TASK-SSH-03 implementation snapshot — 2026-12-23
+
+- **Branch:** `task-ssh-03-host-key-trust`
+- **Scope:** persistent trust of SSH server public host keys and explicit unknown-key approval boundary.
+- **Files added:** `security/TrustedHostStore.kt` stores public host-key bytes in app-private SharedPreferences; `security/HostKeyVerifier.kt` installs a JSch HostKeyRepository and UserInfo trust prompt.
+- **Trust behavior:** matching key returns OK; unknown key returns NOT_INCLUDED and requires an explicit approval callback; changed key returns CHANGED and is not approved by the callback. Fingerprints are SHA-256 in OpenSSH-style `SHA256:` format.
+- **Credential boundary:** this component does not acquire, store, or transmit passwords/private keys. The approval callback must be wired to a user-visible UI prompt and invoked from a worker-thread connection flow.
+- **Important integration contract:** configure the JSch instance with `HostKeyVerifier.configure(jsch)`, then configure each session with `configureSession(session)` before `session.connect()`. Do not call `session.connect()` until the approval callback is backed by a real UI confirmation.
+- **Validation still required:** Android compile/CI, device-level first-connect approval, matching-key reconnect, changed-key hard rejection, explicit rejection, and confirmation that JSch does not proceed to user authentication before unknown-key approval. No SSH server/device test is claimed yet.
+- **Status:** implementation committed to feature branch; pending CI and behavioral validation. Do not mark TASK-SSH-03 complete until all acceptance paths pass.
+- **Next:** inspect CI, correct any compile/API issue, then add UI trust prompt integration and tests before merge.
+
+
+## TASK-SSH-03 follow-up — 2026-12-23
+
+- **Implementation branch:** `task-ssh-03-host-key-trust`; PR: https://github.com/PrasTeguh/PROJECT1/pull/2
+- **Added UI bridge:** `HostKeyApprovalCoordinator` publishes the pending host identity to Compose and blocks the JSch worker for a bounded 120 seconds. Timeout, dismissal, and rejection fail closed.
+- **Added confirmation UI:** `HostKeyTrustDialog` shows host, key algorithm, and SHA-256 fingerprint with explicit Trust host / Reject actions. It is mounted at the app root.
+- **Improved storage seam:** `TrustedHostKeyStore` enables deterministic unit tests; `TrustedHostStore` remains the app-private SharedPreferences implementation.
+- **Security cleanup:** pending unknown key bytes are consumed before the UI decision; rejection/timeout cannot leave a reusable pending key. Changed keys return CHANGED and never reach the unknown-key approval callback.
+- **Tests added:** approval coordinator approve/reject/timeout; verifier unknown approval, unknown rejection, matching key, and changed-key rejection with existing trust preserved.
+- **CI:** base-branch workflow now enables pull_request and runs unit tests before assembleDebug; the feature branch contains the same workflow. No successful run is claimed until GitHub Actions reports completed/success.
+- **Integration boundary:** this app does not yet have a live SSH connection/session flow. The UI bridge and verifier are prepared, but the future connection service must pass the same coordinator to HostKeyVerifier and call configure(jsch)/configureSession(session) before connect. No credential or authentication flow is present in TASK-SSH-03.
+- **Status:** source and unit tests implemented; awaiting CI compile/test evidence. Device-level validation against an SSH server remains necessary before production release.
+
+
+## TASK-SSH-03 hardening and CI evidence — 2026-12-23
+
+- **Previous CI run:** GitHub Actions run #34 (`51318764827`) for commit `8eebe9864e6bf17582e176be842e4a11f31d31fd` completed successfully. Both **Run unit tests** and **Build APK** steps passed, and artifact `NetSSH-debug-apk` was uploaded (about 16.2 MB). This proves that commit's unit-test task and debug APK packaging succeeded.
+- **Security hardening:** `TrustedHostKeyStore.trust()` now returns a persistence result. The verifier only accepts an unknown key if the user explicitly approves **and** SharedPreferences `commit()` confirms durable storage. A storage failure therefore rejects the host rather than continuing with an unpersisted trust decision.
+- **Regression test:** added `storageFailureRejectsApprovedUnknownKey`.
+- **Latest source commit:** `31fd87b4ce6ab190ef6be534e573bfba9df2f4e5` (branch `task-ssh-03-host-key-trust`). No Actions run is currently associated with this latest commit; the previous successful run does not validate the new hardening change.
+- **Integration gap:** MainActivity currently mounts the dialog, but no connection service exists to pass the coordinator into `HostKeyVerifier` and execute a real SSH connection. This task therefore has not passed device/server end-to-end acceptance.
+- **Status:** source implementation and earlier CI are confirmed; latest hardening CI and device-level verification remain open. Keep PR #2 as Draft.
+
+
+## TASK-SSH-03 acceptance checkpoint — 2026-12-24
+
+- **Implementation branch:** `task-ssh-03-host-key-trust`; PR #2 remains open and unmerged.
+- **Latest implementation commit:** `24564a23251aac7ed76017e74442cab518443744`.
+- **CI evidence:** GitHub Actions run #40 (`51477478361`) completed with `success` for this exact commit. The `Run unit tests`, `Build APK`, and `Upload APK` steps all passed. [Run #40](https://github.com/PrasTeguh/PROJECT1/actions/runs/51477478361).
+- **Implemented flow:** saved host profile → Verify → SSH key exchange → unknown-key SHA-256 confirmation → persist approved public host key → disconnect before user authentication. Matching keys are accepted; changed keys are rejected; rejection, timeout, and persistence failure fail closed.
+- **Unit coverage:** explicit approval, explicit rejection, timeout, unknown-key persistence, matching-key acceptance, changed-key rejection with prior trust preserved, and persistence failure.
+- **Not yet proven:** live end-to-end behavior on a physical Android device against a reachable SSH server. CI does not prove Android UI interaction, Android networking, SSH server interoperability, or the real first-connect/reconnect/changed-key scenarios.
+- **Acceptance decision:** implementation + unit tests + APK build are green, but TASK-SSH-03 is **not fully accepted for handoff** until device/server checks pass. Do not start TASK-SSH-04 yet.
+- **Required external test:** install the APK on an Android device and test (1) first connection shows the exact server fingerprint and explicit trust, (2) reconnect with the same key does not prompt, (3) rejection blocks the connection and stores nothing, and (4) a changed server key is blocked without replacing the stored key. The server administrator should provide the expected SHA-256 fingerprint through a trusted channel.
+- **Security boundary:** do not send SSH passwords or private keys during TASK-SSH-03; do not treat the Verify action as a logged-in SSH session or terminal.
