@@ -52,5 +52,6 @@ dependencies {
     // SSH protocol engine; keep this version pinned and reviewed.
     implementation("com.github.mwiede:jsch:2.28.9")
 
+    testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

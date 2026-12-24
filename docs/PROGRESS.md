@@ -19,8 +19,8 @@ Build: GitHub Actions debug APK workflow
 | Local host storage | Done in source | SQLite stores connection metadata |
 | Credential storage | Not started | Password/private key are not stored |
 | SSH library selection | Selected for integration spike | JSch maintained fork 2.28.9; Android runtime validation remains required |
-| Host-key verification | Not started | Mandatory before sending credentials |
-| SSH password authentication | Not started | Pending secure trust flow |
+| Host-key verification | Implemented; Android connection test passed | Persistent JSch repository, explicit unknown-key approval, changed-key block, SHA-256 fingerprint; changed-key hardware test excluded due to limited access to production Cisco SSH configuration |
+| SSH password authentication | Implemented; Android connection test passed | Prompted at connect time; transient in memory; not persisted or logged |
 | SSH private-key authentication | Not started | Key format and passphrase UX to decide |
 | Interactive terminal | Not started | PTY, streaming output/input, cleanup |
 | SFTP | Not started | Depends on stable SSH session layer |
@@ -33,7 +33,7 @@ Build: GitHub Actions debug APK workflow
 
 - [x] M0 — Android foundation and GitHub Actions workflow source
 - [x] M1 — Host Manager and SQLite host metadata source
-- [ ] M2 — SSH dependency decision and host-key verification (library decision recorded; host-key implementation pending)
+- [x] M2 — SSH dependency decision and host-key verification (implementation, CI, and successful Android SSH connection; changed-key hardware test explicitly excluded)
 - [ ] M3 — Password and private-key authentication
 - [ ] M4 — Interactive terminal and session lifecycle
 - [ ] M5 — SFTP
@@ -160,3 +160,73 @@ Next task:
 - **Files changed:** `app/build.gradle.kts`, `docs/adr/ADR-001-ssh-library.md`.
 - **Build status:** dependency-resolution and APK build verification is pending GitHub Actions after these commits. Do not mark TASK-SSH-02 complete until the run is completed successfully.
 - **Next task:** after CI passes, TASK-SSH-03 — implement persistent host-key trust and unknown/matching/changed/rejected key flows.
+
+
+## TASK-SSH-03 implementation snapshot — 2026-12-23
+
+- **Branch:** feature/ssh-03-host-key-verification (pending CI and review).
+- **Implementation:** added SecureHostKeyRepository implementing JSch HostKeyRepository, backed by HostStore and SQLite table trusted_host_keys (database version 2).
+- **Policy:** exact matching key returns OK; first-seen key returns NOT_INCLUDED and is exposed as a pending SHA-256 fingerprint; any mismatch for an already trusted host returns CHANGED and cannot be approved through the normal approval method.
+- **Strict mode:** configure(session) attaches the repository and sets StrictHostKeyChecking=yes. The JSch add() callback is a no-op so trust is persisted only by explicit app approval.
+- **UI:** added reusable HostKeyApprovalDialog for unknown and changed keys. It is not yet wired to a live SSH connection screen because that screen does not exist in the current app; connection wiring remains a later task.
+- **Tests:** added JVM unit tests for first-seen approval, exact match, changed-key rejection, rejected unknown key, and exact host-address scoping. CI workflow updated to run testDebugUnitTest before APK packaging and to include feature branches / pull requests.
+- **ADR:** ADR-002 — Fail-closed SSH host-key trust (docs/adr/ADR-002-host-key-trust.md).
+- **Security caveat:** changed keys and new algorithms are blocked until an operator independently verifies and explicitly forgets old trust. No auto-rotation is allowed.
+- **Verification:** pending CI. Also requires on-device testing with a real SSH server to verify JSch host/port representation and Android cryptographic-provider compatibility.
+- **Next:** pass CI, review the PR, then wire the trust dialog into a live SSH connection attempt before implementing authentication.
+
+
+## TASK-SSH-03 follow-up — SSH algorithm policy foundation — 2026-12-24
+
+- Added `SshAlgorithmPolicy.kt` on `feature/ssh-03-host-key-verification`.
+- Modern JSch KEX defaults are retained. Legacy policy appends only `diffie-hellman-group14-sha1` to the per-session KEX list.
+- `diffie-hellman-group1-sha1` is filtered out in both modes.
+- Added `SshAlgorithmPolicyTest.kt` covering modern defaults, legacy opt-in, duplicate prevention, and unconditional group1-sha1 exclusion.
+- Commits: `7bc54efbe9565a383ae8a7fbbf395877651effb0` (policy), `794f8fb2ae8bc9d0d750b4836ee692df59436667` (tests).
+- **Not yet complete:** the profile-level toggle is not yet stored in SQLite or exposed in the Host form, and there is no live SSH connection/session screen to consume the policy. The host-key approval dialog is also not wired to a real handshake.
+- **Verification:** no GitHub Actions run was returned for the latest commit at the time of this update. Compilation and test results are therefore unverified; no APK is claimed.
+- **Remaining acceptance work:** persist a per-host legacy flag with a safe DB migration; add a clearly labelled Host form toggle defaulting off; apply `SshAlgorithmPolicy.configure(session, host.legacySshCompatibility)` before connect; verify the trust prompt is handled before authentication; run JVM tests and APK build in CI; test against a real legacy SSH endpoint and a modern SSH server.
+
+### TASK-SSH-03 follow-up — per-host compatibility configuration
+
+- Added `legacy_ssh_compatibility` to the host profile schema with a SQLite v2 → v3 migration; existing hosts default to `false`.
+- Added the Legacy SSH Compatibility switch to the Add Host dialog. It is off by default and shown on saved host cards when enabled.
+- Added `SshConnectionSecurity.configure(session, host, hostKeyRepository)` as the single pre-connect security configuration entry point. It always applies strict host-key checking and applies the per-host KEX policy.
+- `diffie-hellman-group14-sha1` is opt-in; `diffie-hellman-group1-sha1` remains excluded.
+
+### TASK-SSH-03 follow-up — live SSH handshake integration
+
+- Added `SshSessionConnector.kt` to create a JSch session, apply `SshConnectionSecurity.configure(...)` before `Session.connect()`, and close failed sessions.
+- Added a Connect action to saved host cards and a password prompt. The password remains transient in Compose state and is not written to SQLite or logs.
+- Wired the first-seen host-key failure to `HostKeyApprovalDialog`. The first handshake stops at strict host-key verification; after explicit approval the fingerprint is persisted and the connection handshake is retried. Password authentication therefore occurs only after host-key approval.
+- A changed host key remains fail-closed: the dialog offers disconnect only and does not expose the normal approval path.
+- A successful handshake is retained as an active SSH session and can be disconnected from the connection status dialog.
+- The selected per-host KEX compatibility policy and strict host-key repository are applied on every connection attempt before network connect.
+- Commits: connector `0f432dba1d0d0ffc68b75dbfcd00fd46a88c6474`; integration and follow-up fixes are recorded in subsequent branch commits.
+- Scope note: this connection path currently uses password authentication. SSH private-key authentication and an interactive terminal/PTY are separate follow-on work and are not part of the host-key verification acceptance criteria.
+
+**Acceptance still pending:** GitHub Actions must complete successfully for the latest branch head. Real Android-device testing against a modern SSH server and the target Cisco switch is also required to validate Android provider support, host/port key identity formatting, unknown-key approval, changed-key blocking, and reconnect behavior. Do not claim hardware acceptance until those tests are run.
+
+
+## TASK-SSH-03 closure — 2026-12-24
+
+- **Status:** Implementation complete; functional Android SSH connection test reported successful by the user.
+- **Branch:** `feature/ssh-03-host-key-verification`.
+- **Verified CI:** GitHub Actions run #57 completed with `success` on commit `dc8c2519f9422deb8afbb51449c19b455b877ef3`. Unit tests, debug APK build, and artifact upload succeeded.
+- **Implemented scope:** persistent trusted host keys; SHA-256 fingerprints; explicit approval for first-seen keys; changed-key detection and fail-closed behavior; strict host-key checking; per-host legacy KEX opt-in; live password-authenticated SSH handshake; transient password handling.
+- **Manual evidence:** user confirmed successful SSH connection from Android using the generated debug APK.
+- **Explicitly excluded manual test:** changing the SSH host key on the production Cisco Catalyst 2960X. User does not have full administrative access to safely modify the switch's SSH key. No production switch configuration was changed.
+- **Remaining validation note:** changed-key rejection and legacy algorithm negotiation are covered by implementation/policy tests where applicable, but not verified by deliberately rotating the production switch key. This is a documented environmental limitation, not a claim of hardware acceptance for that scenario.
+- **Scope boundary:** private-key authentication and interactive terminal/PTY are not part of TASK-SSH-03; they remain follow-on tasks.
+- **Closure decision:** TASK-SSH-03 is closed for the current project phase with the above test exclusion recorded. Reopen the excluded hardware test only when a disposable SSH test endpoint or authorized maintenance window is available.
+- **Next task:** TASK-SSH-04 — credentials and authentication, beginning with private-key authentication design/implementation and regression coverage for the existing password flow.
+
+### TASK-SSH-04 execution plan
+
+- Preserve the existing password prompt and transient-only secret handling.
+- Inspect JSch-supported private-key APIs and Android file-picker/content-URI constraints before implementation.
+- Support user-selected private-key import without writing raw private-key material to SQLite, logs, or analytics.
+- Handle encrypted private keys with an explicit passphrase prompt; keep key and passphrase transient unless a separately reviewed secure-storage design is approved.
+- Keep host-key verification mandatory before authentication.
+- Add unit tests for credential selection/validation and safe error mapping where practical.
+- Acceptance: password and supported private-key authentication paths build and pass automated tests; live private-key authentication must be marked pending until a reachable test server with a matching authorized public key is available.
