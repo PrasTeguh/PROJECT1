@@ -19,22 +19,24 @@ object SshSessionConnector {
         password: String,
         hostKeyRepository: SecureHostKeyRepository
     ): SshConnectResult {
-        val session = try {
-            JSch().getSession(host.username, host.address, host.port).apply {
-                setPassword(password)
-                timeout = 15_000
-                SshConnectionSecurity.configure(this, host, hostKeyRepository)
-                connect(15_000)
-            }
+        var session: Session? = null
+        return try {
+            session = JSch().getSession(host.username, host.address, host.port)
+            session.setPassword(password)
+            session.timeout = 15_000
+            SshConnectionSecurity.configure(session, host, hostKeyRepository)
+            session.connect(15_000)
+            SshConnectResult.Connected(session)
         } catch (error: Exception) {
+            session?.disconnect()
             val pending = hostKeyRepository.pendingHostKey()
             if (pending != null) {
-                return SshConnectResult.HostKeyRejected(pending)
+                SshConnectResult.HostKeyRejected(pending)
+            } else {
+                SshConnectResult.Failed(
+                    error.message?.takeIf { it.isNotBlank() } ?: "SSH connection failed."
+                )
             }
-            return SshConnectResult.Failed(
-                error.message?.takeIf { it.isNotBlank() } ?: "SSH connection failed."
-            )
         }
-        return SshConnectResult.Connected(session)
     }
 }
