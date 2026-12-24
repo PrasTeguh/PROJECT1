@@ -194,4 +194,15 @@ Next task:
 - Added `SshConnectionSecurity.configure(session, host, hostKeyRepository)` as the single pre-connect security configuration entry point. It always applies strict host-key checking and applies the per-host KEX policy.
 - `diffie-hellman-group14-sha1` is opt-in; `diffie-hellman-group1-sha1` remains excluded.
 
-**Still not complete:** the app does not yet contain a live SSH connection/terminal flow, so the new security entry point is not yet called by a real connection action. Host-key approval UI is also not wired into a live connection/retry flow. Build/test CI and real-device/server acceptance testing must pass before TASK-SSH-03 can be marked complete.
+### TASK-SSH-03 follow-up — live SSH handshake integration
+
+- Added `SshSessionConnector.kt` to create a JSch session, apply `SshConnectionSecurity.configure(...)` before `Session.connect()`, and close failed sessions.
+- Added a Connect action to saved host cards and a password prompt. The password remains transient in Compose state and is not written to SQLite or logs.
+- Wired the first-seen host-key failure to `HostKeyApprovalDialog`. The first handshake stops at strict host-key verification; after explicit approval the fingerprint is persisted and the connection handshake is retried. Password authentication therefore occurs only after host-key approval.
+- A changed host key remains fail-closed: the dialog offers disconnect only and does not expose the normal approval path.
+- A successful handshake is retained as an active SSH session and can be disconnected from the connection status dialog.
+- The selected per-host KEX compatibility policy and strict host-key repository are applied on every connection attempt before network connect.
+- Commits: connector `0f432dba1d0d0ffc68b75dbfcd00fd46a88c6474`; integration and follow-up fixes are recorded in subsequent branch commits.
+- Scope note: this connection path currently uses password authentication. SSH private-key authentication and an interactive terminal/PTY are separate follow-on work and are not part of the host-key verification acceptance criteria.
+
+**Acceptance still pending:** GitHub Actions must complete successfully for the latest branch head. Real Android-device testing against a modern SSH server and the target Cisco switch is also required to validate Android provider support, host/port key identity formatting, unknown-key approval, changed-key blocking, and reconnect behavior. Do not claim hardware acceptance until those tests are run.
