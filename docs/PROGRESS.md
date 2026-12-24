@@ -174,3 +174,15 @@ Next task:
 - **Security caveat:** changed keys and new algorithms are blocked until an operator independently verifies and explicitly forgets old trust. No auto-rotation is allowed.
 - **Verification:** pending CI. Also requires on-device testing with a real SSH server to verify JSch host/port representation and Android cryptographic-provider compatibility.
 - **Next:** pass CI, review the PR, then wire the trust dialog into a live SSH connection attempt before implementing authentication.
+
+
+## TASK-SSH-03 follow-up — SSH algorithm policy foundation — 2026-12-24
+
+- Added `SshAlgorithmPolicy.kt` on `feature/ssh-03-host-key-verification`.
+- Modern JSch KEX defaults are retained. Legacy policy appends only `diffie-hellman-group14-sha1` to the per-session KEX list.
+- `diffie-hellman-group1-sha1` is filtered out in both modes.
+- Added `SshAlgorithmPolicyTest.kt` covering modern defaults, legacy opt-in, duplicate prevention, and unconditional group1-sha1 exclusion.
+- Commits: `7bc54efbe9565a383ae8a7fbbf395877651effb0` (policy), `794f8fb2ae8bc9d0d750b4836ee692df59436667` (tests).
+- **Not yet complete:** the profile-level toggle is not yet stored in SQLite or exposed in the Host form, and there is no live SSH connection/session screen to consume the policy. The host-key approval dialog is also not wired to a real handshake.
+- **Verification:** no GitHub Actions run was returned for the latest commit at the time of this update. Compilation and test results are therefore unverified; no APK is claimed.
+- **Remaining acceptance work:** persist a per-host legacy flag with a safe DB migration; add a clearly labelled Host form toggle defaulting off; apply `SshAlgorithmPolicy.configure(session, host.legacySshCompatibility)` before connect; verify the trust prompt is handled before authentication; run JVM tests and APK build in CI; test against a real legacy SSH endpoint and a modern SSH server.
