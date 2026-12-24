@@ -3,6 +3,8 @@ package com.prasteguh.netssh
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -96,6 +98,10 @@ private fun NetSshApp() {
     val hostKeyRepository = remember { SecureHostKeyRepository(store) }
     var credentialHost by remember { mutableStateOf<SshHost?>(null) }
     var password by remember { mutableStateOf("") }
+    var keyHost by remember { mutableStateOf<SshHost?>(null) }
+    var privateKeyBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var keyPassphrase by remember { mutableStateOf("") }
+    var pendingAuthentication by remember { mutableStateOf<SshAuthentication?>(null) }
     var pendingHostKey by remember { mutableStateOf<PendingHostKey?>(null) }
     var pendingHost by remember { mutableStateOf<SshHost?>(null) }
     var connectionError by remember { mutableStateOf<String?>(null) }
@@ -103,12 +109,36 @@ private fun NetSshApp() {
     var activeSession by remember { mutableStateOf<Session?>(null) }
     var activeHost by remember { mutableStateOf<SshHost?>(null) }
 
-    fun startConnection(host: SshHost, secret: String) {
+    val privateKeyPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val host = keyHost
+        if (uri != null && host != null) {
+            try {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IllegalStateException("Unable to read the selected private key file.")
+                if (bytes.isEmpty() || bytes.size > 1024 * 1024) {
+                    bytes.fill(0)
+                    throw IllegalArgumentException("Private key file must be between 1 byte and 1 MB.")
+                }
+                privateKeyBytes?.fill(0)
+                privateKeyBytes = bytes
+                keyPassphrase = ""
+                connectionError = null
+            } catch (error: Exception) {
+                connectionError = error.message ?: "Unable to read private key file."
+                keyHost = null
+            }
+        }
+    }
+
+    fun startConnection(host: SshHost, authentication: SshAuthentication) {
+        pendingAuthentication = authentication
         connecting = true
         connectionError = null
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                SshSessionConnector.connect(host, secret, hostKeyRepository)
+                SshSessionConnector.connect(host, authentication, hostKeyRepository)
             }
             connecting = false
             when (result) {
@@ -117,6 +147,11 @@ private fun NetSshApp() {
                     activeHost = host
                     credentialHost = null
                     password = ""
+                    privateKeyBytes?.fill(0)
+                    privateKeyBytes = null
+                    keyPassphrase = ""
+                    keyHost = null
+                    pendingAuthentication = null
                     pendingHostKey = null
                 }
                 is SshConnectResult.HostKeyRejected -> {
@@ -147,9 +182,16 @@ private fun NetSshApp() {
                             hosts.remove(host)
                         },
                         onConnect = { host ->
-                            credentialHost = host
-                            password = ""
                             connectionError = null
+                            if (host.authMethod == "SSH Key") {
+                                keyHost = host
+                                privateKeyBytes = null
+                                keyPassphrase = ""
+                                privateKeyPicker.launch(arrayOf("*/*"))
+                            } else {
+                                credentialHost = host
+                                password = ""
+                            }
                         }
                     )
                     2 -> SimplePage("Activity", "Your recent connection history.", Icons.Outlined.History, "No recent activity")
@@ -204,7 +246,7 @@ private fun NetSshApp() {
             confirmButton = {
                 Button(
                     enabled = password.isNotEmpty() && !connecting,
-                    onClick = { startConnection(host, password) },
+                    onClick = { startConnection(host, SshAuthentication.Password(password)) },
                     colors = ButtonDefaults.buttonColors(containerColor = Blue)
                 ) { Text(if (connecting) "Connecting…" else "Connect") }
             },
@@ -219,10 +261,10 @@ private fun NetSshApp() {
                 if (hostKeyRepository.approvePendingUnknownKey()) {
                     pendingHostKey = null
                     val approvedHost = pendingHost
+                    val authentication = pendingAuthentication
                     pendingHost = null
-                    if (approvedHost != null) {
-                        credentialHost = approvedHost
-                        startConnection(approvedHost, password)
+                    if (approvedHost != null && authentication != null) {
+                        startConnection(approvedHost, authentication)
                     }
                 }
             },
@@ -230,9 +272,63 @@ private fun NetSshApp() {
                 hostKeyRepository.rejectPendingKey()
                 pendingHostKey = null
                 pendingHost = null
+                pendingAuthentication = null
                 password = ""
+                privateKeyBytes?.fill(0)
+                privateKeyBytes = null
+                keyPassphrase = ""
+                keyHost = null
             }
         )
+    }
+
+    keyHost?.let { host ->
+        val selectedKey = privateKeyBytes
+        if (selectedKey != null) {
+            AlertDialog(
+                onDismissRequest = {
+                    selectedKey.fill(0)
+                    privateKeyBytes = null
+                    keyHost = null
+                    keyPassphrase = ""
+                },
+                title = { Text("SSH private key") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("${host.username}@${host.address}:${host.port}", color = Muted, fontSize = 12.sp)
+                        Text("Private key loaded in memory. Leave passphrase empty if the key is not encrypted.", color = Muted, fontSize = 12.sp)
+                        OutlinedTextField(
+                            value = keyPassphrase,
+                            onValueChange = { keyPassphrase = it },
+                            label = { Text("Key passphrase (optional)") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        connectionError?.let { Text(it, color = Color(0xFFCB3D48), fontSize = 12.sp) }
+                        if (connecting) CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = !connecting,
+                        onClick = {
+                            val keyCopy = selectedKey.copyOf()
+                            startConnection(host, SshAuthentication.PrivateKey(keyCopy, keyPassphrase.ifBlank { null }))
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                    ) { Text(if (connecting) "Connecting…" else "Connect") }
+                },
+                dismissButton = {
+                    TextButton(enabled = !connecting, onClick = {
+                        selectedKey.fill(0)
+                        privateKeyBytes = null
+                        keyHost = null
+                        keyPassphrase = ""
+                    }) { Text("Cancel") }
+                }
+            )
+        }
     }
 
     activeSession?.let { session ->
