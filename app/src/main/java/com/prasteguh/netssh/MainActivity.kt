@@ -282,6 +282,7 @@ private fun NetSshApp() {
                 hostKeyRepository.rejectPendingKey()
                 pendingHostKey = null
                 pendingHost = null
+                clearAuthentication(pendingAuthentication)
                 pendingAuthentication = null
                 password = ""
                 privateKeyBytes?.fill(0)
@@ -301,6 +302,7 @@ private fun NetSshApp() {
                     privateKeyBytes = null
                     keyHost = null
                     keyPassphrase = ""
+                    clearAuthentication(pendingAuthentication)
                     pendingAuthentication = null
                 },
                 title = { Text("SSH private key") },
@@ -336,11 +338,25 @@ private fun NetSshApp() {
                         privateKeyBytes = null
                         keyHost = null
                         keyPassphrase = ""
+                        clearAuthentication(pendingAuthentication)
                         pendingAuthentication = null
                     }) { Text("Cancel") }
                 }
             )
         }
+    }
+
+    if (connectionError != null && credentialHost == null && keyHost == null &&
+        pendingHostKey == null && activeSession == null
+    ) {
+        AlertDialog(
+            onDismissRequest = { connectionError = null },
+            title = { Text("Connection setup failed") },
+            text = { Text(connectionError ?: "Unable to continue.") },
+            confirmButton = {
+                TextButton(onClick = { connectionError = null }) { Text("OK") }
+            }
+        )
     }
 
     activeSession?.let { session ->
