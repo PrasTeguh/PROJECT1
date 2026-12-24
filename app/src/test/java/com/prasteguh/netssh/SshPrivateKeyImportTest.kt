@@ -31,11 +31,10 @@ class SshPrivateKeyImportTest {
         val passphrase = "test-only-passphrase"
         val keyPair = KeyPair.genKeyPair(JSch(), KeyPair.RSA, 2048)
         try {
-            keyPair.setPassphrase(passphrase)
             val output = ByteArrayOutputStream()
-            keyPair.writePrivateKey(output)
-            val privateKey = output.toByteArray()
             val passphraseBytes = passphrase.toByteArray(Charsets.UTF_8)
+            keyPair.writePrivateKey(output, passphraseBytes)
+            val privateKey = output.toByteArray()
             try {
                 val client = JSch()
                 client.addIdentity("unit-test-encrypted-key", privateKey, null, passphraseBytes)
