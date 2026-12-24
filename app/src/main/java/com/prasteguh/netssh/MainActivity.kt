@@ -97,6 +97,7 @@ private fun NetSshApp() {
     var credentialHost by remember { mutableStateOf<SshHost?>(null) }
     var password by remember { mutableStateOf("") }
     var pendingHostKey by remember { mutableStateOf<PendingHostKey?>(null) }
+    var pendingHost by remember { mutableStateOf<SshHost?>(null) }
     var connectionError by remember { mutableStateOf<String?>(null) }
     var connecting by remember { mutableStateOf(false) }
     var activeSession by remember { mutableStateOf<Session?>(null) }
@@ -119,6 +120,7 @@ private fun NetSshApp() {
                     pendingHostKey = null
                 }
                 is SshConnectResult.HostKeyRejected -> {
+                    pendingHost = host
                     credentialHost = null
                     pendingHostKey = result.pending
                 }
@@ -216,16 +218,15 @@ private fun NetSshApp() {
             onApproveUnknownKey = {
                 if (hostKeyRepository.approvePendingUnknownKey()) {
                     pendingHostKey = null
-                    val host = hosts.firstOrNull {
-                        "${it.address}:${it.port}" == pending.hostKeyAddress ||
-                            it.address == pending.hostKeyAddress
-                    }
-                    if (host != null) credentialHost = host
+                    val approvedHost = pendingHost
+                    pendingHost = null
+                    if (approvedHost != null) startConnection(approvedHost, password)
                 }
             },
             onReject = {
                 hostKeyRepository.rejectPendingKey()
                 pendingHostKey = null
+                pendingHost = null
                 password = ""
             }
         )
