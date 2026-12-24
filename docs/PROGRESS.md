@@ -21,7 +21,7 @@ Build: GitHub Actions debug APK workflow
 | SSH library selection | Selected for integration spike | JSch maintained fork 2.28.9; Android runtime validation remains required |
 | Host-key verification | Implemented; Android connection test passed | Persistent JSch repository, explicit unknown-key approval, changed-key block, SHA-256 fingerprint; changed-key hardware test excluded due to limited access to production Cisco SSH configuration |
 | SSH password authentication | Implemented; Android connection test passed | Prompted at connect time; transient in memory; not persisted or logged |
-| SSH private-key authentication | Not started | Key format and passphrase UX to decide |
+| SSH private-key authentication | Implemented in source; automated validation pending | Android document picker, encrypted-key passphrase, JSch public-key mode, transient key handling; live endpoint test pending |
 | Interactive terminal | Not started | PTY, streaming output/input, cleanup |
 | SFTP | Not started | Depends on stable SSH session layer |
 | Connection history | Not started | Metadata only; no secrets |
@@ -34,7 +34,7 @@ Build: GitHub Actions debug APK workflow
 - [x] M0 — Android foundation and GitHub Actions workflow source
 - [x] M1 — Host Manager and SQLite host metadata source
 - [x] M2 — SSH dependency decision and host-key verification (implementation, CI, and successful Android SSH connection; changed-key hardware test explicitly excluded)
-- [ ] M3 — Password and private-key authentication
+- [ ] M3 — Password and private-key authentication (implementation in progress; live key-auth test pending)
 - [ ] M4 — Interactive terminal and session lifecycle
 - [ ] M5 — SFTP
 - [ ] M6 — History, hardening, and release readiness
@@ -254,3 +254,14 @@ Next task:
 - **Automated verification:** GitHub Actions run #65 completed successfully for source commit `5942adc225c695518cae2a9d04885a5974de43ae`; unit tests, debug APK build, and artifact upload all passed.
 - **Artifact:** `NetSSH-debug-apk` from run #65 (expires 2027-01-07); run URL: https://github.com/PrasTeguh/PROJECT1/actions/runs/51498145213.
 - **Still pending:** dedicated private-key test coverage, validation against representative private-key formats (including encrypted keys), and live authentication against a test SSH server with a matching authorized public key. TASK-SSH-04 is not complete yet.
+
+
+### TASK-SSH-04 hardening update — 2026-12-24
+
+- Added bounded private-key file reading (BoundedPrivateKeyReader) that rejects empty files and files larger than 1 MB while limiting temporary buffering to 1 MB + 1 byte; temporary read buffer is wiped after use.
+- Added JVM tests for normal, empty, maximum-size, and oversized private-key file input.
+- Added JSch-generated RSA private-key import tests for both unencrypted and passphrase-encrypted keys. The encrypted fixture uses JSch's supported writePrivateKey(OutputStream, byte[]) API.
+- Improved transient credential cleanup: imported key bytes are wiped on cancel, connection success/failure, and when selecting a replacement key; temporary passphrase bytes passed to JSch are wiped immediately after identity import. Pending key material is retained only across the explicit unknown-host-key approval retry.
+- Added a visible error dialog for document-picker/read failures.
+- CI: Runs #70–#77 are being evaluated for successive commits; the latest branch-head run #77 is queued/in progress at this update. Do not treat this as a pass until a run for the latest source commit reports completed/success.
+- Still pending: live public-key authentication against an authorized test SSH endpoint. Production Cisco SSH configuration must not be modified for this test.
