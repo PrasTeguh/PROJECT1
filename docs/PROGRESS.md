@@ -265,3 +265,12 @@ Next task:
 - Added a visible error dialog for document-picker/read failures.
 - CI: Runs #70–#77 are being evaluated for successive commits; the latest branch-head run #77 is queued/in progress at this update. Do not treat this as a pass until a run for the latest source commit reports completed/success.
 - Still pending: live public-key authentication against an authorized test SSH endpoint. Production Cisco SSH configuration must not be modified for this test.
+
+
+### TASK-SSH-04 follow-up — 2026-12-24
+
+- GitHub Actions run #79 completed successfully on commit `6fb656fa70d9766fc0a8550153fd026c01eb6c50`; unit tests, debug APK build, and artifact upload all passed. Artifact: `NetSSH-debug-apk`, 16,222,679 bytes, expires 2027-01-07. Run: https://github.com/PrasTeguh/PROJECT1/actions/runs/51498916664.
+- Expanded private-key tests now verify JSch identity registration for RSA, ECDSA, and ED25519 keys; encrypted RSA import; and rejection of an incorrect passphrase. These test changes are being checked by Actions run #80.
+- Password and passphrase state is now cleared after an authentication failure; this follow-up is being checked by Actions run #81.
+- **Still not complete:** live public-key authentication against a separate authorized SSH test endpoint. The production Cisco Catalyst 2960X is not to be reconfigured for this test. No live private-key authentication claim is made until such an endpoint is available.
+- Current branch remains `feature/ssh-04-authentication`; no merge to `main` has been performed.
