@@ -316,3 +316,14 @@ Next task:
 - **Artifact:** `NetSSH-debug-apk`, ID `17745022603`, 16,238,291 bytes; expires 2027-01-07.
 - **APK SHA-256:** `fd36055ee9bf9d16155f596d9c10a0a4c719062baef36d215ba968cb88f0a846`.
 - **Remaining gate:** manual Android interactive PTY test against a reachable SSH server. TASK-SSH-05 remains in progress until terminal input/output and disconnect cleanup are verified on-device.
+
+
+## TASK-SSH-06A — Remember Credentials (in progress)
+
+- Dedicated branch: `feature/ssh-06a-remember-credentials`.
+- Added an opt-in credential vault using AES-GCM; the encryption key is generated and retained by Android Keystore.
+- Passwords, private-key bytes, and private-key passphrases are encrypted before being stored in app-private SharedPreferences. The host SQLite profile remains metadata-only.
+- On reconnect, the app attempts the saved credential after the normal SSH host-key verification path. If saved authentication fails, the saved record is deleted and the user is prompted to authenticate again.
+- Turning off “Ingat kredensial” on a successful connection deletes the saved record. Deleting a host also deletes its credential record.
+- Security caveats and acceptance checks: validate Android Keystore behavior on device, verify password and private-key reconnect flows, verify wrong-password fallback, opt-out, host deletion, app reinstall/Keystore invalidation, and confirm no secret is logged or written to SQLite.
+- **Not complete yet:** CI build/test and Android device verification are still required. Do not treat the feature as released until those gates pass.
