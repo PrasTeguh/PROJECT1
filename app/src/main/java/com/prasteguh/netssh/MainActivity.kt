@@ -52,6 +52,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -114,6 +115,14 @@ private fun NetSshApp() {
     var connecting by remember { mutableStateOf(false) }
     var activeSession by remember { mutableStateOf<Session?>(null) }
     var activeHost by remember { mutableStateOf<SshHost?>(null) }
+    var terminalController by remember { mutableStateOf<SshTerminalController?>(null) }
+    var terminalOutput by remember { mutableStateOf("") }
+    var terminalConnected by remember { mutableStateOf(false) }
+    var terminalError by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose { terminalController?.close() }
+    }
 
     val privateKeyPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -148,17 +157,47 @@ private fun NetSshApp() {
             connecting = false
             when (result) {
                 is SshConnectResult.Connected -> {
-                    activeSession = result.session
-                    activeHost = host
-                    credentialHost = null
-                    password = ""
-                    privateKeyBytes?.fill(0)
-                    privateKeyBytes = null
-                    keyPassphrase = ""
-                    keyHost = null
-                    clearAuthentication(pendingAuthentication)
-                    pendingAuthentication = null
-                    pendingHostKey = null
+                    try {
+                        val terminal = withContext(Dispatchers.IO) {
+                            SshTerminalController.open(
+                                session = result.session,
+                                onOutput = { chunk ->
+                                    scope.launch {
+                                        terminalOutput = (terminalOutput + chunk).takeLast(120_000)
+                                    }
+                                },
+                                onClosed = { reason ->
+                                    scope.launch {
+                                        terminalConnected = false
+                                        if (reason != null) terminalError = "Terminal stream closed: $reason"
+                                    }
+                                }
+                            )
+                        }
+                        terminalController = terminal
+                        terminalOutput = ""
+                        terminalError = null
+                        terminalConnected = true
+                        activeSession = result.session
+                        activeHost = host
+                        credentialHost = null
+                        password = ""
+                        privateKeyBytes?.fill(0)
+                        privateKeyBytes = null
+                        keyPassphrase = ""
+                        keyHost = null
+                        clearAuthentication(pendingAuthentication)
+                        pendingAuthentication = null
+                        pendingHostKey = null
+                    } catch (error: Exception) {
+                        result.session.disconnect()
+                        clearAuthentication(authentication)
+                        pendingAuthentication = null
+                        password = ""
+                        keyPassphrase = ""
+                        connectionError = error.message?.take(180)
+                            ?: "SSH connected, but the interactive terminal could not be opened."
+                    }
                 }
                 is SshConnectResult.HostKeyRejected -> {
                     pendingHost = host
@@ -179,6 +218,35 @@ private fun NetSshApp() {
     LaunchedEffect(Unit) { hosts.addAll(store.getHosts()) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
+        if (terminalController != null) {
+            TerminalScreen(
+                hostName = activeHost?.name ?: "SSH terminal",
+                output = terminalOutput,
+                connected = terminalConnected,
+                error = terminalError,
+                onSend = { text ->
+                    val controller = terminalController
+                    if (controller != null) {
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { controller.send(text) }
+                            } catch (error: Exception) {
+                                terminalError = error.message ?: "Unable to send terminal input."
+                                terminalConnected = false
+                            }
+                        }
+                    }
+                },
+                onDisconnect = {
+                    val controller = terminalController
+                    terminalController = null
+                    terminalConnected = false
+                    activeSession = null
+                    activeHost = null
+                    scope.launch { withContext(Dispatchers.IO) { controller?.close() } }
+                }
+            )
+        } else {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
                 when (selectedTab) {
@@ -234,6 +302,7 @@ private fun NetSshApp() {
                     )
                 }
             }
+        }
         }
     }
 
@@ -372,25 +441,6 @@ private fun NetSshApp() {
         )
     }
 
-    activeSession?.let { session ->
-        AlertDialog(
-            onDismissRequest = { },
-            title = { Text("SSH connected", color = Green) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(activeHost?.name ?: "Remote host", fontWeight = FontWeight.SemiBold)
-                    Text("Secure SSH session established. Host key is trusted.", color = Muted, fontSize = 12.sp)
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    scope.launch { withContext(Dispatchers.IO) { session.disconnect() } }
-                    activeSession = null
-                    activeHost = null
-                }, colors = ButtonDefaults.buttonColors(containerColor = Blue)) { Text("Disconnect") }
-            }
-        )
-    }
 }
 
 @Composable
