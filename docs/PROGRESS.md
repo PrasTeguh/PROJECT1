@@ -251,4 +251,6 @@ Next task:
   - `SshConnectionSecurity.configure(...)` remains applied before `Session.connect()`, preserving strict host-key checking.
 - Added Android system document picker flow for SSH Key host profiles, a masked optional passphrase prompt, and a 1 MB input limit.
 - Key bytes are held in transient UI/authentication state only; no database schema or credential persistence was added.
-- **Not yet verified:** compilation, unit tests, CI, supported key-format compatibility, and live private-key authentication. These must pass/be documented before TASK-SSH-04 can be called complete.
+- **Automated verification:** GitHub Actions run #65 completed successfully for source commit `5942adc225c695518cae2a9d04885a5974de43ae`; unit tests, debug APK build, and artifact upload all passed.
+- **Artifact:** `NetSSH-debug-apk` from run #65 (expires 2027-01-07); run URL: https://github.com/PrasTeguh/PROJECT1/actions/runs/51498145213.
+- **Still pending:** dedicated private-key test coverage, validation against representative private-key formats (including encrypted keys), and live authentication against a test SSH server with a matching authorized public key. TASK-SSH-04 is not complete yet.
