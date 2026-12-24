@@ -1,6 +1,6 @@
 # TASK-SSH-04 — Credentials and Authentication Plan
 
-Status: In progress (planning and source review)
+Status: In progress (initial implementation committed; automated build passed)
 Branch: `feature/ssh-04-authentication`
 Base commit: `5b7e06f960b30c80e812d9fb703796f23ca1e44f`
 
@@ -24,6 +24,18 @@ Complete secure SSH authentication for saved host profiles while preserving the 
 4. Keep private-key bytes and passphrases in memory only for the connection attempt; do not store them in SQLite, logs, analytics, or crash messages.
 5. Continue to enforce strict host-key verification before any authentication attempt.
 6. Provide safe, actionable authentication error messages without exposing credentials or key material.
+
+## Implementation progress
+
+- [x] Transient password/private-key authentication model.
+- [x] JSch connector supports password and public-key authentication modes.
+- [x] Android system document picker for private-key selection.
+- [x] Optional masked passphrase prompt.
+- [x] 1 MB selected-file size guard.
+- [x] Strict host-key verification remains configured before SSH handshake/authentication.
+- [x] GitHub Actions #65: unit tests, debug APK build, and artifact upload passed.
+- [ ] Dedicated private-key unit tests and representative key-format compatibility tests.
+- [ ] Live private-key authentication against a test SSH endpoint.
 
 ## Planned implementation areas
 
