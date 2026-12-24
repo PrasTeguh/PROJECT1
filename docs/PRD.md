@@ -60,7 +60,7 @@ The application is built and distributed from GitHub. Development must remain po
 - Request secrets only when needed.
 - Do not log credentials, private keys, or terminal secrets.
 - Keep credential handling isolated from UI and persistence layers.
-- Evaluate Android Keystore-backed encryption before persisting any reusable secret. Secret persistence is not required for the first SSH milestone.
+- Reusable credentials are stored only with explicit opt-in, encrypted using AES-GCM with a non-exportable Android Keystore key.\n- Support password and private-key bytes/passphrase persistence; allow opt-out and remove saved credentials when a host is deleted.\n- If stored authentication fails, discard it and request fresh credentials. Host-key verification remains mandatory before authentication.
 
 ### FR-03 — Host identity and trust
 - Display the SSH host-key algorithm and fingerprint.
