@@ -239,3 +239,16 @@ Next task:
 - **Source review:** confirmed password authentication is already integrated; the existing host form exposes `SSH Key`, but the connector currently accepts password only.
 - **Plan:** `docs/TASK-SSH-04-PLAN.md` records implementation scope, security requirements, planned files, and acceptance criteria.
 - **Implementation status:** private-key authentication has not yet been implemented. The next code change will introduce an explicit credential input model and Android document-picker flow while preserving host-key verification before authentication.
+
+
+### TASK-SSH-04 implementation update — 2026-12-24
+
+- Added `SshAuthentication` transient credential model for password and private-key authentication.
+- Updated `SshSessionConnector` to configure JSch for the selected authentication method:
+  - Password mode retains password authentication.
+  - Private-key mode loads the selected key bytes into JSch and uses public-key authentication.
+  - Optional key passphrase is supplied only for the active attempt.
+  - `SshConnectionSecurity.configure(...)` remains applied before `Session.connect()`, preserving strict host-key checking.
+- Added Android system document picker flow for SSH Key host profiles, a masked optional passphrase prompt, and a 1 MB input limit.
+- Key bytes are held in transient UI/authentication state only; no database schema or credential persistence was added.
+- **Not yet verified:** compilation, unit tests, CI, supported key-format compatibility, and live private-key authentication. These must pass/be documented before TASK-SSH-04 can be called complete.
