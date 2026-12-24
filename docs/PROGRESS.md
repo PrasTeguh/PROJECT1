@@ -306,3 +306,13 @@ Next task:
 - **Not yet verified:** GitHub Actions for this branch and live interactive PTY behavior on Android/test server. Do not treat implementation as complete until CI and manual test evidence are recorded.
 - **Known limitations:** basic line-oriented PTY UI only; ANSI rendering, dynamic PTY resize, Ctrl/C/Tab/arrow toolbar, and full-screen terminal application compatibility are deferred.
 - **Next:** run CI, inspect/fix compilation and tests, then produce a debug APK for user testing. No production Cisco configuration changes.
+
+
+### TASK-SSH-05 CI verification — 2026-12-24
+
+- **Latest verified implementation/docs commit:** `80113110bb9cea053662115a9c2f6db92eb599c8`.
+- **GitHub Actions run #96:** completed `success`; unit tests, debug APK build, and artifact upload all passed.
+- **Run:** https://github.com/PrasTeguh/PROJECT1/actions/runs/51530603940.
+- **Artifact:** `NetSSH-debug-apk`, ID `17745022603`, 16,238,291 bytes; expires 2027-01-07.
+- **APK SHA-256:** `fd36055ee9bf9d16155f596d9c10a0a4c719062baef36d215ba968cb88f0a846`.
+- **Remaining gate:** manual Android interactive PTY test against a reachable SSH server. TASK-SSH-05 remains in progress until terminal input/output and disconnect cleanup are verified on-device.
