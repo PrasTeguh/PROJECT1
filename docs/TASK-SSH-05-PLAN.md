@@ -1,6 +1,6 @@
 # TASK-SSH-05 — Interactive SSH Terminal
 
-Status: Implementation in progress; CI and device verification pending
+Status: Initial implementation and CI build passed; live Android/device verification pending
 Branch: `feature/ssh-05-terminal`
 Base commit: `41eae54b79d1025bcc307bb186c0ab62c85c89cd`
 
@@ -49,3 +49,14 @@ After verified SSH authentication, open an interactive PTY shell in NetSSH. Stre
 - ANSI escape sequences, terminal resize/orientation handling, cursor positioning, interactive keyboard toolbar (Ctrl/C, Tab, arrows), and advanced scrollback are deferred.
 - The current input is line-oriented. Full-screen terminal programs may not behave correctly until a dedicated terminal emulator is integrated.
 - PTY integration has not yet been verified against a live SSH endpoint.
+
+
+## CI verification checkpoint — 2026-12-24
+
+- **Verified branch head:** `80113110bb9cea053662115a9c2f6db92eb599c8`.
+- **GitHub Actions:** run #96 completed with `success`; unit tests, debug APK build, and artifact upload all succeeded.
+- **Run URL:** https://github.com/PrasTeguh/PROJECT1/actions/runs/51530603940.
+- **Artifact:** `NetSSH-debug-apk`, artifact ID `17745022603`, 16,238,291 bytes; expires 2027-01-07.
+- **APK SHA-256:** `fd36055ee9bf9d16155f596d9c10a0a4c719062baef36d215ba968cb88f0a846`.
+- **Still pending:** manual Android test of interactive shell against a reachable SSH endpoint; input/output, disconnect, remote disconnect, and resource cleanup must be confirmed on-device.
+- **Status remains in progress:** a green CI build validates compilation/tests/package generation, not live PTY behavior.
