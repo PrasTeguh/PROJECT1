@@ -1,6 +1,6 @@
 # TASK-SSH-04 — Credentials and Authentication Plan
 
-Status: In progress (authentication and key-import tests implemented; latest CI verification pending)
+Status: In progress (initial hardening CI passed; expanded key-format tests and live endpoint verification pending)
 Branch: `feature/ssh-04-authentication`
 Base commit: `5b7e06f960b30c80e812d9fb703796f23ca1e44f`
 
@@ -37,9 +37,9 @@ Complete secure SSH authentication for saved host profiles while preserving the 
 - [x] Bounded private-key import reader and size-boundary tests added.
 - [x] JSch RSA private-key import tests added for unencrypted and passphrase-encrypted key material.
 - [x] Temporary passphrase/key buffer cleanup and picker error visibility improved.
-- [ ] Latest hardening CI run must complete successfully.
-- [ ] Latest CI verification of private-key import tests and representative key formats.
-- [ ] Live private-key authentication against a test SSH endpoint.
+- [x] GitHub Actions #79: unit tests, debug APK build, and artifact upload passed.
+- [ ] GitHub Actions #80/#81: expanded key-format tests and authentication-failure cleanup verification.
+- [ ] Live private-key authentication against a test SSH endpoint with a matching authorized public key.
 
 ## Planned implementation areas
 
