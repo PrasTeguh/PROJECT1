@@ -113,7 +113,9 @@ private fun NetSshApp() {
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         val host = keyHost
-        if (uri != null && host != null) {
+        if (uri == null) {
+            keyHost = null
+        } else if (host != null) {
             try {
                 val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                     ?: throw IllegalStateException("Unable to read the selected private key file.")
@@ -284,13 +286,14 @@ private fun NetSshApp() {
 
     keyHost?.let { host ->
         val selectedKey = privateKeyBytes
-        if (selectedKey != null) {
+        if (selectedKey != null && pendingHostKey == null) {
             AlertDialog(
                 onDismissRequest = {
                     selectedKey.fill(0)
                     privateKeyBytes = null
                     keyHost = null
                     keyPassphrase = ""
+                    pendingAuthentication = null
                 },
                 title = { Text("SSH private key") },
                 text = {
@@ -325,6 +328,7 @@ private fun NetSshApp() {
                         privateKeyBytes = null
                         keyHost = null
                         keyPassphrase = ""
+                        pendingAuthentication = null
                     }) { Text("Cancel") }
                 }
             )
