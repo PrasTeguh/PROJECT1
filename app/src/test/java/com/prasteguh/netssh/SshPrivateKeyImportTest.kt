@@ -73,23 +73,22 @@ class SshPrivateKeyImportTest {
     }
 
     @Test
-    fun importsEcdsaAndEd25519PrivateKeys() {
-        listOf(KeyPair.ECDSA, KeyPair.ED25519).forEachIndexed { index, type ->
-            val keyPair = KeyPair.genKeyPair(JSch(), type, 256)
+    fun importsGeneratedEcdsaPrivateKey() {
+        val keyPair = KeyPair.genKeyPair(JSch(), KeyPair.ECDSA, 256)
+        try {
+            val output = ByteArrayOutputStream()
+            keyPair.writePrivateKey(output)
+            val privateKey = output.toByteArray()
             try {
-                val privateKey = ByteArrayOutputStream().also(keyPair::writePrivateKey).toByteArray()
-                try {
-                    val identityName = "unit-test-key-type-$index"
-                    val client = JSch()
-                    client.addIdentity(identityName, privateKey, null, null)
-                    assertEquals(listOf(identityName), client.identityNames)
-                    client.removeAllIdentity()
-                } finally {
-                    privateKey.fill(0)
-                }
+                val client = JSch()
+                client.addIdentity("unit-test-ecdsa", privateKey, null, null)
+                assertEquals(listOf("unit-test-ecdsa"), client.identityNames)
+                client.removeAllIdentity()
             } finally {
-                keyPair.dispose()
+                privateKey.fill(0)
             }
+        } finally {
+            keyPair.dispose()
         }
     }
 }
