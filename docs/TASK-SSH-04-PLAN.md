@@ -1,6 +1,6 @@
 # TASK-SSH-04 — Credentials and Authentication Plan
 
-Status: In progress (initial implementation committed; automated build passed)
+Status: In progress (authentication and key-import tests implemented; latest CI verification pending)
 Branch: `feature/ssh-04-authentication`
 Base commit: `5b7e06f960b30c80e812d9fb703796f23ca1e44f`
 
@@ -31,10 +31,14 @@ Complete secure SSH authentication for saved host profiles while preserving the 
 - [x] JSch connector supports password and public-key authentication modes.
 - [x] Android system document picker for private-key selection.
 - [x] Optional masked passphrase prompt.
-- [x] 1 MB selected-file size guard.
+- [x] Bounded 1 MB selected-file reader with a sentinel byte and temporary-buffer wiping.
 - [x] Strict host-key verification remains configured before SSH handshake/authentication.
-- [x] GitHub Actions #65: unit tests, debug APK build, and artifact upload passed.
-- [ ] Dedicated private-key unit tests and representative key-format compatibility tests.
+- [x] GitHub Actions #65: initial unit tests, debug APK build, and artifact upload passed.
+- [x] Bounded private-key import reader and size-boundary tests added.
+- [x] JSch RSA private-key import tests added for unencrypted and passphrase-encrypted key material.
+- [x] Temporary passphrase/key buffer cleanup and picker error visibility improved.
+- [ ] Latest hardening CI run must complete successfully.
+- [ ] Latest CI verification of private-key import tests and representative key formats.
 - [ ] Live private-key authentication against a test SSH endpoint.
 
 ## Planned implementation areas
