@@ -11,7 +11,8 @@ data class SshHost(
     val address: String,
     val port: Int = 22,
     val username: String,
-    val authMethod: String = "Password"
+    val authMethod: String = "Password",
+    val legacySshCompatibility: Boolean = false
 )
 
 class HostStore(context: Context) :
@@ -26,7 +27,8 @@ class HostStore(context: Context) :
                 address TEXT NOT NULL,
                 port INTEGER NOT NULL DEFAULT 22,
                 username TEXT NOT NULL,
-                auth_method TEXT NOT NULL
+                auth_method TEXT NOT NULL,
+                legacy_ssh_compatibility INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
@@ -36,6 +38,9 @@ class HostStore(context: Context) :
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             createTrustedHostKeysTable(db)
+        }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE $TABLE_HOSTS ADD COLUMN legacy_ssh_compatibility INTEGER NOT NULL DEFAULT 0")
         }
     }
 
@@ -61,6 +66,7 @@ class HostStore(context: Context) :
             put("port", host.port)
             put("username", host.username)
             put("auth_method", host.authMethod)
+            put("legacy_ssh_compatibility", if (host.legacySshCompatibility) 1 else 0)
         }
         val id = writableDatabase.insertOrThrow(TABLE_HOSTS, null, values)
         return host.copy(id = id)
@@ -70,7 +76,7 @@ class HostStore(context: Context) :
         val result = mutableListOf<SshHost>()
         readableDatabase.query(
             TABLE_HOSTS,
-            arrayOf("id", "name", "address", "port", "username", "auth_method"),
+            arrayOf("id", "name", "address", "port", "username", "auth_method", "legacy_ssh_compatibility"),
             null, null, null, null, "name COLLATE NOCASE ASC"
         ).use { cursor ->
             while (cursor.moveToNext()) {
@@ -80,7 +86,8 @@ class HostStore(context: Context) :
                     address = cursor.getString(2),
                     port = cursor.getInt(3),
                     username = cursor.getString(4),
-                    authMethod = cursor.getString(5)
+                    authMethod = cursor.getString(5),
+                    legacySshCompatibility = cursor.getInt(6) == 1
                 )
             }
         }
@@ -138,7 +145,7 @@ class HostStore(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "netssh.db"
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
         private const val TABLE_HOSTS = "hosts"
         private const val TABLE_TRUSTED_KEYS = "trusted_host_keys"
     }
