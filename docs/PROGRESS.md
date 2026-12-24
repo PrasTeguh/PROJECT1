@@ -294,3 +294,15 @@ Next task:
 - **Implementation review:** strict host-key verification is still configured before the SSH network handshake; key/passphrase data is transient and no credential persistence was introduced.
 - **Still pending:** end-to-end public-key authentication against a separate authorized SSH test endpoint with the matching public key. The production Cisco Catalyst 2960X must not be reconfigured to perform this test.
 - **Decision:** implementation and CI build/test are green, but TASK-SSH-04 remains open until the live private-key authentication test can be performed or the project explicitly accepts a documented test-environment exclusion.
+
+
+## TASK-SSH-05 started — 2026-12-24
+
+- **Branch:** `feature/ssh-05-terminal`, created from TASK-SSH-04 implementation branch head `41eae54b79d1025bcc307bb186c0ab62c85c89cd`. No changes were made to `main`.
+- **Plan:** `docs/TASK-SSH-05-PLAN.md` defines PTY session lifecycle, streaming, input, cleanup, security constraints, and acceptance gates.
+- **Initial implementation:** added `SshTerminalController.kt` for JSch PTY shell ownership, background output reader, synchronized input writes, and cleanup; added `TerminalScreen.kt`; wired successful SSH authentication to open the terminal in `MainActivity.kt`.
+- **UI behavior:** terminal displays bounded output (last 120,000 characters), sends line input with newline, exposes connection status and Disconnect.
+- **Security:** existing strict host-key verification and password/private-key authentication path is preserved; no credential persistence or terminal output persistence introduced.
+- **Not yet verified:** GitHub Actions for this branch and live interactive PTY behavior on Android/test server. Do not treat implementation as complete until CI and manual test evidence are recorded.
+- **Known limitations:** basic line-oriented PTY UI only; ANSI rendering, dynamic PTY resize, Ctrl/C/Tab/arrow toolbar, and full-screen terminal application compatibility are deferred.
+- **Next:** run CI, inspect/fix compilation and tests, then produce a debug APK for user testing. No production Cisco configuration changes.
