@@ -195,6 +195,7 @@ private fun NetSshApp() {
                             connectionError = null
                             if (host.authMethod == "SSH Key") {
                                 keyHost = host
+                                privateKeyBytes?.fill(0)
                                 privateKeyBytes = null
                                 keyPassphrase = ""
                                 privateKeyPicker.launch(arrayOf("*/*"))
