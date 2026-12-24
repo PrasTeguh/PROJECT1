@@ -10,20 +10,47 @@ sealed class SshConnectResult {
 }
 
 /**
- * Performs one SSH handshake. The strict host-key repository is attached before
- * connect(), so JSch validates the server identity before user authentication.
+ * Performs one SSH handshake. Strict host-key verification is configured before
+ * connect(), so the server identity is checked before user authentication.
  */
 object SshSessionConnector {
     fun connect(
         host: SshHost,
-        password: String,
+        authentication: SshAuthentication,
         hostKeyRepository: SecureHostKeyRepository
     ): SshConnectResult {
         var session: Session? = null
         return try {
-            val newSession = JSch().getSession(host.username, host.address, host.port)
+            val jsch = JSch()
+            when (authentication) {
+                is SshAuthentication.Password -> Unit
+                is SshAuthentication.PrivateKey -> {
+                    require(authentication.privateKeyBytes.isNotEmpty()) {
+                        "The selected private key file is empty."
+                    }
+                    val passphraseBytes = authentication.passphrase
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.toByteArray(Charsets.UTF_8)
+                    jsch.addIdentity(
+                        "netssh-imported-key",
+                        authentication.privateKeyBytes,
+                        null,
+                        passphraseBytes
+                    )
+                }
+            }
+
+            val newSession = jsch.getSession(host.username, host.address, host.port)
             session = newSession
-            newSession.setPassword(password)
+            when (authentication) {
+                is SshAuthentication.Password -> {
+                    newSession.setPassword(authentication.value)
+                    newSession.setConfig("PreferredAuthentications", "password,keyboard-interactive")
+                }
+                is SshAuthentication.PrivateKey -> {
+                    newSession.setConfig("PreferredAuthentications", "publickey")
+                }
+            }
             newSession.setTimeout(15_000)
             SshConnectionSecurity.configure(newSession, host, hostKeyRepository)
             newSession.connect(15_000)
@@ -34,9 +61,15 @@ object SshSessionConnector {
             if (pending != null) {
                 SshConnectResult.HostKeyRejected(pending)
             } else {
-                SshConnectResult.Failed(
-                    error.message?.takeIf { it.isNotBlank() } ?: "SSH connection failed."
-                )
+                val safeMessage = when {
+                    error.message?.contains("passphrase", ignoreCase = true) == true ->
+                        "Unable to unlock this private key. Check its passphrase and key format."
+                    error.message?.contains("identity", ignoreCase = true) == true ->
+                        "The selected private key could not be read. Check its format."
+                    else -> error.message?.takeIf { it.isNotBlank() }
+                        ?: "SSH authentication or connection failed."
+                }
+                SshConnectResult.Failed(safeMessage)
             }
         }
     }
