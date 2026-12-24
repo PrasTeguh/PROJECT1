@@ -239,7 +239,12 @@ private fun NetSshApp() {
 
     credentialHost?.let { host ->
         AlertDialog(
-            onDismissRequest = { if (!connecting) credentialHost = null },
+            onDismissRequest = {
+                if (!connecting) {
+                    credentialHost = null
+                    password = ""
+                }
+            },
             title = { Text("Connect to ${host.name}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -263,7 +268,12 @@ private fun NetSshApp() {
                     colors = ButtonDefaults.buttonColors(containerColor = Blue)
                 ) { Text(if (connecting) "Connecting…" else "Connect") }
             },
-            dismissButton = { TextButton(enabled = !connecting, onClick = { credentialHost = null }) { Text("Cancel") } }
+            dismissButton = {
+                TextButton(enabled = !connecting, onClick = {
+                    credentialHost = null
+                    password = ""
+                }) { Text("Cancel") }
+            }
         )
     }
 
