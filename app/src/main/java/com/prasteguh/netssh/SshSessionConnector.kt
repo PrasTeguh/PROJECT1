@@ -24,7 +24,7 @@ object SshSessionConnector {
             val newSession = JSch().getSession(host.username, host.address, host.port)
             session = newSession
             newSession.setPassword(password)
-            newSession.timeout = 15_000
+            newSession.setTimeout(15_000)
             SshConnectionSecurity.configure(newSession, host, hostKeyRepository)
             newSession.connect(15_000)
             SshConnectResult.Connected(newSession)
