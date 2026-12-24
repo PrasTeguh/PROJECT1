@@ -44,6 +44,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -281,6 +282,9 @@ private fun HostCard(host: SshHost, onDelete: () -> Unit) {
             Text(host.name, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Text("${host.username}@${host.address}:${host.port}", color = Muted, fontSize = 12.sp)
             Text(host.authMethod, color = Blue, fontSize = 11.sp)
+            if (host.legacySshCompatibility) {
+                Text("Legacy SSH compatibility enabled", color = Color(0xFF9A6415), fontSize = 10.sp)
+            }
         }
         Icon(
             Icons.Outlined.DeleteOutline,
@@ -298,6 +302,7 @@ private fun AddHostDialog(onDismiss: () -> Unit, onSave: (SshHost) -> Unit) {
     var port by remember { mutableStateOf("22") }
     var username by remember { mutableStateOf("") }
     var authMethod by remember { mutableStateOf("Password") }
+    var legacyCompatibility by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -331,6 +336,21 @@ private fun AddHostDialog(onDismiss: () -> Unit, onSave: (SshHost) -> Unit) {
                         }
                     }
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Legacy SSH compatibility", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Allows diffie-hellman-group14-sha1 for older devices. Modern algorithms remain enabled.",
+                            color = Muted,
+                            fontSize = 10.sp,
+                            lineHeight = 13.sp
+                        )
+                    }
+                    Switch(checked = legacyCompatibility, onCheckedChange = { legacyCompatibility = it })
+                }
                 Text(
                     "Credentials will be requested securely when connecting. They are not saved in this profile.",
                     color = Muted,
@@ -349,7 +369,7 @@ private fun AddHostDialog(onDismiss: () -> Unit, onSave: (SshHost) -> Unit) {
                         address.isBlank() -> error = "Enter an IP address or hostname."
                         username.isBlank() -> error = "Enter a username."
                         validPort == null || validPort !in 1..65535 -> error = "Port must be between 1 and 65535."
-                        else -> onSave(SshHost(name = name.trim(), address = address.trim(), port = validPort, username = username.trim(), authMethod = authMethod))
+                        else -> onSave(SshHost(name = name.trim(), address = address.trim(), port = validPort, username = username.trim(), authMethod = authMethod, legacySshCompatibility = legacyCompatibility))
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Blue),
