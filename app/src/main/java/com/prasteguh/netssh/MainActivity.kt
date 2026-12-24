@@ -168,6 +168,8 @@ private fun NetSshApp() {
                 is SshConnectResult.Failed -> {
                     clearAuthentication(authentication)
                     pendingAuthentication = null
+                    password = ""
+                    keyPassphrase = ""
                     connectionError = result.message
                 }
             }
