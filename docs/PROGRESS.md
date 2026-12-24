@@ -186,3 +186,12 @@ Next task:
 - **Not yet complete:** the profile-level toggle is not yet stored in SQLite or exposed in the Host form, and there is no live SSH connection/session screen to consume the policy. The host-key approval dialog is also not wired to a real handshake.
 - **Verification:** no GitHub Actions run was returned for the latest commit at the time of this update. Compilation and test results are therefore unverified; no APK is claimed.
 - **Remaining acceptance work:** persist a per-host legacy flag with a safe DB migration; add a clearly labelled Host form toggle defaulting off; apply `SshAlgorithmPolicy.configure(session, host.legacySshCompatibility)` before connect; verify the trust prompt is handled before authentication; run JVM tests and APK build in CI; test against a real legacy SSH endpoint and a modern SSH server.
+
+### TASK-SSH-03 follow-up — per-host compatibility configuration
+
+- Added `legacy_ssh_compatibility` to the host profile schema with a SQLite v2 → v3 migration; existing hosts default to `false`.
+- Added the Legacy SSH Compatibility switch to the Add Host dialog. It is off by default and shown on saved host cards when enabled.
+- Added `SshConnectionSecurity.configure(session, host, hostKeyRepository)` as the single pre-connect security configuration entry point. It always applies strict host-key checking and applies the per-host KEX policy.
+- `diffie-hellman-group14-sha1` is opt-in; `diffie-hellman-group1-sha1` remains excluded.
+
+**Still not complete:** the app does not yet contain a live SSH connection/terminal flow, so the new security entry point is not yet called by a real connection action. Host-key approval UI is also not wired into a live connection/retry flow. Build/test CI and real-device/server acceptance testing must pass before TASK-SSH-03 can be marked complete.
