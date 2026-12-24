@@ -1,6 +1,6 @@
 # TASK-SSH-04 — Credentials and Authentication Plan
 
-Status: In progress (initial hardening CI passed; expanded key-format tests and live endpoint verification pending)
+Status: In progress (implementation and automated CI passed; live endpoint verification pending)
 Branch: `feature/ssh-04-authentication`
 Base commit: `5b7e06f960b30c80e812d9fb703796f23ca1e44f`
 
@@ -38,7 +38,7 @@ Complete secure SSH authentication for saved host profiles while preserving the 
 - [x] JSch RSA private-key import tests added for unencrypted and passphrase-encrypted key material.
 - [x] Temporary passphrase/key buffer cleanup and picker error visibility improved.
 - [x] GitHub Actions #79: unit tests, debug APK build, and artifact upload passed.
-- [ ] GitHub Actions #80/#81: expanded key-format tests and authentication-failure cleanup verification.
+- [x] GitHub Actions #85/#86/#87: expanded key-format tests, authentication-failure cleanup, unit tests, debug APK build, and artifact upload passed.
 - [ ] Live private-key authentication against a test SSH endpoint with a matching authorized public key.
 
 ## Planned implementation areas
@@ -72,3 +72,15 @@ Complete secure SSH authentication for saved host profiles while preserving the 
 - Interactive terminal/PTY and command streaming (TASK-SSH-05).
 - SFTP (TASK-SSH-06).
 - Persistent credential storage or automatic key management.
+
+
+## Latest verification — 2026-12-24
+
+- Runs #85, #86, and #87 completed successfully.
+- Latest verified commit: `4023ebd100c0ee742373a414cd54a2ad5e53c22a`.
+- Run #87: https://github.com/PrasTeguh/PROJECT1/actions/runs/51501539173.
+- Steps verified on run #87: unit tests, debug APK build, and APK artifact upload all succeeded.
+- Artifact: `NetSSH-debug-apk` (16,222,853 bytes), SHA-256 `8441458f0c5d0208fd22d5097ab59d3cd06fa880b3fe5196a6ce8a1d202c07bf`, expires 2027-01-07.
+- Automated import coverage includes RSA, encrypted RSA, wrong passphrase, ECDSA, and OpenSSH ED25519 fixtures.
+- **Remaining acceptance gate:** run the app against a separate authorized SSH endpoint whose `authorized_keys` contains the matching public key. Do not change the production Cisco switch configuration for this test.
+- Therefore the implementation and automated CI portion are green; TASK-SSH-04 is not fully closed while live public-key authentication remains unverified.
