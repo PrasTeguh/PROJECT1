@@ -19,8 +19,8 @@ Build: GitHub Actions debug APK workflow
 | Local host storage | Done in source | SQLite stores connection metadata |
 | Credential storage | Not started | Password/private key are not stored |
 | SSH library selection | Selected for integration spike | JSch maintained fork 2.28.9; Android runtime validation remains required |
-| Host-key verification | Implemented in source; live connection wiring pending | Persistent JSch repository, explicit unknown-key approval, changed-key block, SHA-256 fingerprint |
-| SSH password authentication | Not started | Pending secure trust flow |
+| Host-key verification | Implemented; Android connection test passed | Persistent JSch repository, explicit unknown-key approval, changed-key block, SHA-256 fingerprint; changed-key hardware test excluded due to limited access to production Cisco SSH configuration |
+| SSH password authentication | Implemented; Android connection test passed | Prompted at connect time; transient in memory; not persisted or logged |
 | SSH private-key authentication | Not started | Key format and passphrase UX to decide |
 | Interactive terminal | Not started | PTY, streaming output/input, cleanup |
 | SFTP | Not started | Depends on stable SSH session layer |
@@ -33,7 +33,7 @@ Build: GitHub Actions debug APK workflow
 
 - [x] M0 — Android foundation and GitHub Actions workflow source
 - [x] M1 — Host Manager and SQLite host metadata source
-- [ ] M2 — SSH dependency decision and host-key verification (library decision and trust layer implemented; CI/device verification pending)
+- [x] M2 — SSH dependency decision and host-key verification (implementation, CI, and successful Android SSH connection; changed-key hardware test explicitly excluded)
 - [ ] M3 — Password and private-key authentication
 - [ ] M4 — Interactive terminal and session lifecycle
 - [ ] M5 — SFTP
@@ -206,3 +206,27 @@ Next task:
 - Scope note: this connection path currently uses password authentication. SSH private-key authentication and an interactive terminal/PTY are separate follow-on work and are not part of the host-key verification acceptance criteria.
 
 **Acceptance still pending:** GitHub Actions must complete successfully for the latest branch head. Real Android-device testing against a modern SSH server and the target Cisco switch is also required to validate Android provider support, host/port key identity formatting, unknown-key approval, changed-key blocking, and reconnect behavior. Do not claim hardware acceptance until those tests are run.
+
+
+## TASK-SSH-03 closure — 2026-12-24
+
+- **Status:** Implementation complete; functional Android SSH connection test reported successful by the user.
+- **Branch:** `feature/ssh-03-host-key-verification`.
+- **Verified CI:** GitHub Actions run #57 completed with `success` on commit `dc8c2519f9422deb8afbb51449c19b455b877ef3`. Unit tests, debug APK build, and artifact upload succeeded.
+- **Implemented scope:** persistent trusted host keys; SHA-256 fingerprints; explicit approval for first-seen keys; changed-key detection and fail-closed behavior; strict host-key checking; per-host legacy KEX opt-in; live password-authenticated SSH handshake; transient password handling.
+- **Manual evidence:** user confirmed successful SSH connection from Android using the generated debug APK.
+- **Explicitly excluded manual test:** changing the SSH host key on the production Cisco Catalyst 2960X. User does not have full administrative access to safely modify the switch's SSH key. No production switch configuration was changed.
+- **Remaining validation note:** changed-key rejection and legacy algorithm negotiation are covered by implementation/policy tests where applicable, but not verified by deliberately rotating the production switch key. This is a documented environmental limitation, not a claim of hardware acceptance for that scenario.
+- **Scope boundary:** private-key authentication and interactive terminal/PTY are not part of TASK-SSH-03; they remain follow-on tasks.
+- **Closure decision:** TASK-SSH-03 is closed for the current project phase with the above test exclusion recorded. Reopen the excluded hardware test only when a disposable SSH test endpoint or authorized maintenance window is available.
+- **Next task:** TASK-SSH-04 — credentials and authentication, beginning with private-key authentication design/implementation and regression coverage for the existing password flow.
+
+### TASK-SSH-04 execution plan
+
+- Preserve the existing password prompt and transient-only secret handling.
+- Inspect JSch-supported private-key APIs and Android file-picker/content-URI constraints before implementation.
+- Support user-selected private-key import without writing raw private-key material to SQLite, logs, or analytics.
+- Handle encrypted private keys with an explicit passphrase prompt; keep key and passphrase transient unless a separately reviewed secure-storage design is approved.
+- Keep host-key verification mandatory before authentication.
+- Add unit tests for credential selection/validation and safe error mapping where practical.
+- Acceptance: password and supported private-key authentication paths build and pass automated tests; live private-key authentication must be marked pending until a reachable test server with a matching authorized public key is available.
