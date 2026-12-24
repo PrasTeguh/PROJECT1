@@ -230,3 +230,12 @@ Next task:
 - Keep host-key verification mandatory before authentication.
 - Add unit tests for credential selection/validation and safe error mapping where practical.
 - Acceptance: password and supported private-key authentication paths build and pass automated tests; live private-key authentication must be marked pending until a reachable test server with a matching authorized public key is available.
+
+
+## TASK-SSH-04 started — 2026-12-24
+
+- **Branch:** `feature/ssh-04-authentication`, created from TASK-SSH-03 closure commit `5b7e06f960b30c80e812d9fb703796f23ca1e44f`.
+- **Baseline:** TASK-SSH-03 Actions run #57 is completed/successful; run URL: https://github.com/PrasTeguh/PROJECT1/actions/runs/51490700837.
+- **Source review:** confirmed password authentication is already integrated; the existing host form exposes `SSH Key`, but the connector currently accepts password only.
+- **Plan:** `docs/TASK-SSH-04-PLAN.md` records implementation scope, security requirements, planned files, and acceptance criteria.
+- **Implementation status:** private-key authentication has not yet been implemented. The next code change will introduce an explicit credential input model and Android document-picker flow while preserving host-key verification before authentication.
