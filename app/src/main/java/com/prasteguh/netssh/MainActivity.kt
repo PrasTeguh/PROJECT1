@@ -81,6 +81,12 @@ private val Canvas = Color(0xFFF6F7FB)
 private val Line = Color(0xFFE9ECF2)
 private val Green = Color(0xFF21966B)
 
+private fun clearAuthentication(authentication: SshAuthentication?) {
+    if (authentication is SshAuthentication.PrivateKey) {
+        authentication.privateKeyBytes.fill(0)
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -117,12 +123,9 @@ private fun NetSshApp() {
             keyHost = null
         } else if (host != null) {
             try {
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: throw IllegalStateException("Unable to read the selected private key file.")
-                if (bytes.isEmpty() || bytes.size > 1024 * 1024) {
-                    bytes.fill(0)
-                    throw IllegalArgumentException("Private key file must be between 1 byte and 1 MB.")
-                }
+                val bytes = context.contentResolver.openInputStream(uri)?.use {
+                    BoundedPrivateKeyReader.read(it)
+                } ?: throw IllegalStateException("Unable to read the selected private key file.")
                 privateKeyBytes?.fill(0)
                 privateKeyBytes = bytes
                 keyPassphrase = ""
@@ -153,6 +156,7 @@ private fun NetSshApp() {
                     privateKeyBytes = null
                     keyPassphrase = ""
                     keyHost = null
+                    clearAuthentication(pendingAuthentication)
                     pendingAuthentication = null
                     pendingHostKey = null
                 }
@@ -161,7 +165,11 @@ private fun NetSshApp() {
                     credentialHost = null
                     pendingHostKey = result.pending
                 }
-                is SshConnectResult.Failed -> connectionError = result.message
+                is SshConnectResult.Failed -> {
+                    clearAuthentication(authentication)
+                    pendingAuthentication = null
+                    connectionError = result.message
+                }
             }
         }
     }
