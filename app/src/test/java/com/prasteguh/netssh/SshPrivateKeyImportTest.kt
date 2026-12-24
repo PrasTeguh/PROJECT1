@@ -73,6 +73,27 @@ class SshPrivateKeyImportTest {
     }
 
     @Test
+    fun importsOpenSshEd25519PrivateKeyFixture() {
+        val privateKey = """
+            -----BEGIN OPENSSH PRIVATE KEY-----
+            b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZWQyNTUx
+            OQAAACBEeNNtCgI5rmGIi0nFxVkDj3A9zmZVy+raPJUiV3BugAAAAIinMuA+pzLgPgAAAAtzc2gt
+            ZWQyNTUxOQAAACBEeNNtCgI5rmGIi0nFxVkDj3A9zmZVy+raPJUiV3BugAAAAEBF7gFzf1dTx1l6
+            IByq62D1SreKJxFfwHCTVaev39lfUkR4020KAjmuYYiLScXFWQOPcD3OZlXL6to8lSJXcG6AAAAA
+            AAECAwQF
+            -----END OPENSSH PRIVATE KEY-----
+        """.trimIndent().toByteArray(Charsets.US_ASCII)
+        try {
+            val client = JSch()
+            client.addIdentity("unit-test-ed25519", privateKey, null, null)
+            assertEquals(listOf("unit-test-ed25519"), client.identityNames)
+            client.removeAllIdentity()
+        } finally {
+            privateKey.fill(0)
+        }
+    }
+
+    @Test
     fun importsGeneratedEcdsaPrivateKey() {
         val keyPair = KeyPair.genKeyPair(JSch(), KeyPair.ECDSA, 256)
         try {
